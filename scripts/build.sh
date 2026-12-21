@@ -278,7 +278,10 @@ echo "    (or enable 'Start with Plasma' in its tray menu)"
 # dnf/rpm-ostree cannot layer dev packages on the host. Recipe that works:
 #   1. distrobox enter (or podman run fedora:latest with the repo mounted)
 #   2. ./scripts/build.sh with PREFIX set
-#   3. copy the built wayvibrance.so to ~/.local/share/kwin/effects/plugins
+#   3. copy the built wayvibrance.so into the HOST's KWin system plugin
+#      directory (e.g. /usr/lib/qt6/plugins/kwin/effects/plugins/; on
+#      ostree systems use `rpm-ostree usroverlay` or a layered package),
 #      and the tray/desktop entry to ~/.local/bin / ~/.local/share/applications
-# User-scope loading support from KWin is being tracked on the roadmap
-# (KWin currently prefers the system plugin directory).
+# KWin 6.3–6.8 only loads effects from system plugin directories, so a
+# user-scope install of the effect itself is not an option (verified, see
+# docs/ROADMAP.md); only the tray and the desktop entry can live in ~/.local.

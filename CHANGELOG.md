@@ -4,6 +4,34 @@ All notable changes to Way Vibrance are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `kwinrc` persistence no longer replaces the whole file. The old temp-file +
+  rename path wrote a standalone config holding only the effect's group and
+  renamed it over `kwinrc`, wiping every other KWin setting (window rules,
+  compositing options, other effects) on the first persist — and leaving a
+  `kwinrc.bak` plus a truncation window when the rename failed. The effect
+  now writes through KWin's shared `kwinrc` config: all groups stay in
+  memory, `KConfig::sync()` is atomic, and a file-level regression test in
+  `config_roundtrip_test` guards the guarantee.
+- `clearAppRules()` was the only D-Bus mutator without the rate-limit token;
+  it now takes one like every other setter.
+- The tray's effect-load fallback fired `loadEffect` at the legacy service
+  even when the primary `org.kde.KWin` probe only errored transiently; when
+  both probes fail it now fires at both services (`loadEffect` is
+  idempotent), so the effect loads on KWin 6.8+ even if the legacy service
+  does not exist.
+
+### Changed
+- CI test jobs compile with `-std=c++20`, matching the CMake build; they
+  previously used C++17 and could miss a C++20-only regression.
+- The `prebuilts` workflow runs its test jobs on pushes to `main` and pull
+  requests as well; the packaging job stays tag/dispatch-only.
+- `scripts/build.sh` immutable-distro recipe corrected: KWin 6.3–6.8 only
+  loads effects from system plugin directories, so the `.so` must go to the
+  host's system plugin dir, not `~/.local` (matches `docs/ROADMAP.md`).
+
 ## [0.6.7] - 2026-11-12
 
 ### Added

@@ -120,8 +120,8 @@ completed hardening line: D-Bus trust anchored to the compositor PID and
 revalidated on owner changes, string ceilings at every entry point including
 window identities, a fully async non-freezable tray, budgeted glob matching
 with a versioned fuzz test in CI, bounded shader retries/cache with
-exponential backoff, atomic profile persistence with backup-and-restore on
-failure, rate-limited D-Bus setters, config-file watching for external
+exponential backoff, atomic profile persistence scoped to the effect's own
+kwinrc group, rate-limited D-Bus setters, config-file watching for external
 edits, and a tamper/symlink-proof uninstaller. The tray now has a
 theme-derived card layout, channel-coloured sliders, segmented presets,
 per-slider reset buttons and palette-aware switches. The CLI is shipped and
