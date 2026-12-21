@@ -230,12 +230,24 @@ private:
                     // Plain async message: constructing a QDBusInterface here
                     // would introspect the service synchronously (Qt's 25 s
                     // default timeout), defeating the bounded probe above.
-                    QDBusMessage load = QDBusMessage::createMethodCall(
-                        service, QStringLiteral("/Effects"),
-                        QStringLiteral("org.kde.kwin.Effects"),
-                        QStringLiteral("loadEffect"));
-                    load.setArguments({QString::fromLatin1(s_effectId)});
-                    QDBusConnection::sessionBus().asyncCall(load, kRefreshTimeoutMs);
+                    const auto fireLoad = [](const QString &target) {
+                        QDBusMessage load = QDBusMessage::createMethodCall(
+                            target, QStringLiteral("/Effects"),
+                            QStringLiteral("org.kde.kwin.Effects"),
+                            QStringLiteral("loadEffect"));
+                        load.setArguments({QString::fromLatin1(s_effectId)});
+                        QDBusConnection::sessionBus().asyncCall(load, kRefreshTimeoutMs);
+                    };
+                    fireLoad(service);
+                    if (service != QLatin1String(kServices[0])) {
+                        // Both probes failed: the primary service's probe may
+                        // have errored transiently even though loadEffect
+                        // would work there (KWin 6.8+ hosts /Effects under
+                        // org.kde.KWin). loadEffect is idempotent, so firing
+                        // at both services costs nothing and covers the case
+                        // where the fallback service does not exist at all.
+                        fireLoad(QLatin1String(kServices[0]));
+                    }
                 });
     }
 
