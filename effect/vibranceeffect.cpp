@@ -793,6 +793,10 @@ void VibranceEffect::removeAppRule(const QString &prefixedPattern)
 
 void VibranceEffect::clearAppRules()
 {
+    // Every other D-Bus mutator takes a rate token first; this one used to
+    // be the only unthrottled entry point (it can wipe every profile and
+    // persist in a single call).
+    if (!acquireRateToken()) return;
     if (m_rules.isEmpty()) {
         return;
     }
