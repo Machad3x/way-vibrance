@@ -7,10 +7,24 @@
 // Versioned guarantee for per-app profile (de)serialization: a rule survives
 // a serializedRule() -> parseRule() round trip with its kind, pattern,
 // vibrance, channel gains and display name intact.
+//
+// Versioned guarantee for kwinrc persistence: writing the effect's group
+// through the shared config must leave every OTHER group in kwinrc alone —
+// an earlier implementation renamed a one-group temp file over kwinrc and
+// wiped the rest of the user's KWin settings on the first persist.
 
 #include "vibranceeffect.h"
 
+#include <KConfig>
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include <QCoreApplication>
+#include <QDir>
+#include <QMap>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QUrl>
 
 #include <cstdio>
 
@@ -44,8 +58,124 @@ static bool roundtrip(const KWin::VibranceEffect::AppRule &in)
     return true;
 }
 
+static QString ruleKey(const QString &serialized)
+{
+    const int firstSep = serialized.indexOf(QLatin1Char('|'));
+    return QString::fromLatin1(QUrl::toPercentEncoding(serialized.left(firstSep)));
+}
+
+static QString ruleValue(const QString &serialized)
+{
+    return serialized.mid(serialized.indexOf(QLatin1Char('|')) + 1);
+}
+
+// File-level persistence guarantee: writeConfigGroup() through the shared
+// kwinrc config must (a) keep foreign groups intact, (b) replace stale
+// effect entries and stale rule keys, (c) persist rules and their order,
+// and (d) drop the rules group entirely when no rules remain.
+static void persistenceGuarantees()
+{
+    const QString configPath =
+        QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
+            .filePath(QStringLiteral("kwinrc"));
+
+    // Seed kwinrc the way a real session looks: foreign KWin settings plus
+    // an earlier wayvibrance state (a stale value and a stale rule).
+    auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+    {
+        KConfigGroup win(config, QStringLiteral("Windows"));
+        win.writeEntry("DelayFocus", 200);
+        KConfigGroup wv(config, QStringLiteral("Effect-wayvibrance"));
+        wv.writeEntry("Vibrance", 9.9); // stale value, must be replaced
+        KConfigGroup staleRules = wv.group(QStringLiteral("WayVibranceAppRules"));
+        staleRules.writeEntry(QStringLiteral("app%3Aold"), QStringLiteral("1.0"));
+        check(config->sync(), "seed sync");
+    }
+
+    KWin::VibranceEffect::AppRule r1;
+    r1.pattern = QStringLiteral("com.example.app");
+    r1.vibrance = 1.4;
+    r1.displayName = QStringLiteral("Example");
+    KWin::VibranceEffect::AppRule r2;
+    r2.titleMatch = true;
+    r2.pattern = QStringLiteral("*game*");
+    r2.vibrance = 0.8;
+    r2.gains = QVector3D(1.2f, 0.9f, 1.1f);
+    const QVector<KWin::VibranceEffect::AppRule> rules{r1, r2};
+    const QString ser1 = KWin::VibranceEffect::serializedRule(r1);
+    const QString ser2 = KWin::VibranceEffect::serializedRule(r2);
+
+    {
+        KConfigGroup wv(config, QStringLiteral("Effect-wayvibrance"));
+        KWin::VibranceEffect::writeConfigGroup(wv, 1.5, true, false,
+                                               QStringLiteral("DP-1"),
+                                               QVector3D(1.1f, 1.0f, 0.9f), rules);
+        check(config->sync(), "persist sync");
+    }
+
+    // Read the file back through a fresh standalone config — exactly what a
+    // KWin restart sees on disk.
+    {
+        KConfig verify(configPath, KConfig::SimpleConfig);
+        KConfigGroup win(&verify, QStringLiteral("Windows"));
+        check(win.readEntry("DelayFocus", 0) == 200,
+              "foreign group survives persist");
+
+        KConfigGroup wv(&verify, QStringLiteral("Effect-wayvibrance"));
+        check(qFuzzyCompare(wv.readEntry("Vibrance", 0.0), 1.5), "vibrance replaced");
+        check(wv.readEntry("PrimaryOutput", QString()) == QStringLiteral("DP-1"),
+              "primary output written");
+        // Gains are stored at float precision (the effect keeps a QVector3D);
+        // compare against the same float value, not the decimal literal.
+        check(qFuzzyCompare(wv.readEntry("RedGain", 0.0), static_cast<qreal>(1.1f)),
+              "red gain written");
+        check(qFuzzyCompare(wv.readEntry("GreenGain", 0.0), 1.0), "green gain written");
+        check(qFuzzyCompare(wv.readEntry("BlueGain", 0.0), static_cast<qreal>(0.9f)),
+              "blue gain written");
+
+        // Same access pattern the effect itself uses when loading.
+        KConfigGroup rulesCfg = wv.group(QStringLiteral("WayVibranceAppRules"));
+        const QMap<QString, QString> entries = rulesCfg.entryMap();
+        check(entries.size() == 2, "exactly two rule keys (stale one removed)");
+        check(!entries.contains(QStringLiteral("app%3Aold")), "stale rule key removed");
+        check(entries.value(ruleKey(ser1)) == ruleValue(ser1), "rule 1 persisted");
+        check(entries.value(ruleKey(ser2)) == ruleValue(ser2), "rule 2 persisted");
+        const QStringList order = wv.readEntry(QStringLiteral("WayVibranceAppRuleOrder"),
+                                                QStringList());
+        check(order == QStringList{ruleKey(ser1), ruleKey(ser2)}, "rule order persisted");
+    }
+
+    // Emptying the rules must drop the group and the order key, and still
+    // not touch foreign groups.
+    {
+        KConfigGroup wv(config, QStringLiteral("Effect-wayvibrance"));
+        KWin::VibranceEffect::writeConfigGroup(wv, 1.5, true, false, QString(),
+                                               QVector3D(1.0f, 1.0f, 1.0f), {});
+        check(config->sync(), "clear sync");
+
+        KConfig verify(configPath, KConfig::SimpleConfig);
+        KConfigGroup win(&verify, QStringLiteral("Windows"));
+        check(win.readEntry("DelayFocus", 0) == 200,
+              "foreign group survives rules clear");
+        KConfigGroup wvFresh(&verify, QStringLiteral("Effect-wayvibrance"));
+        check(!wvFresh.hasGroup(QStringLiteral("WayVibranceAppRules")),
+              "rules group dropped when empty");
+        check(!wvFresh.hasKey(QStringLiteral("WayVibranceAppRuleOrder")),
+              "order key dropped when empty");
+    }
+}
+
 int main(int argc, char **argv)
 {
+    // Redirect all config access to a throwaway directory BEFORE anything
+    // touches QStandardPaths or KConfig.
+    QTemporaryDir cfgDir;
+    if (!cfgDir.isValid()) {
+        std::fprintf(stderr, "FAIL cannot create temp config dir\n");
+        return 1;
+    }
+    qputenv("XDG_CONFIG_HOME", cfgDir.path().toUtf8());
+
     QCoreApplication app(argc, argv);
 
     {
@@ -120,8 +250,10 @@ int main(int argc, char **argv)
         check(roundtrip(r), "unicode display name");
     }
 
+    persistenceGuarantees();
+
     if (s_failures == 0) {
-        std::printf("config round-trip guarantees: OK\n");
+        std::printf("config round-trip and persistence guarantees: OK\n");
     }
     return s_failures == 0 ? 0 : 1;
 }

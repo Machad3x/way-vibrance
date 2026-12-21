@@ -21,6 +21,7 @@
 #include <optional>
 
 class QTimer;
+class KConfigGroup;
 
 namespace KWin
 {
@@ -97,6 +98,16 @@ public:
     // Exposed for unit testing of (de)serialization.
     static QString serializedRule(const AppRule &rule);
     static bool parseRule(const QString &serialized, AppRule &ruleOut);
+
+    /**
+     * Writes this effect's kwinrc state (values, per-app rules subgroup and
+     * the rule order key) into an already-open config group. persist() calls
+     * it on the SHARED kwinrc config so every other group in the file
+     * survives; exposed for unit testing of that guarantee.
+     */
+    static void writeConfigGroup(KConfigGroup &group, qreal vibrance, bool enabled,
+                                 bool primaryOnly, const QString &primaryOutput,
+                                 const QVector3D &rgbGains, const QVector<AppRule> &rules);
 
     explicit VibranceEffect();
     ~VibranceEffect() override;

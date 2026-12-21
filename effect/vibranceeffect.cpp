@@ -1229,33 +1229,30 @@ qreal VibranceEffect::blueGain() const
     return m_rgbGains.z();
 }
 
-void VibranceEffect::persist()
+void VibranceEffect::writeConfigGroup(KConfigGroup &cfg, qreal vibrance, bool enabled,
+                                      bool primaryOnly, const QString &primaryOutput,
+                                      const QVector3D &rgbGains, const QVector<AppRule> &rules)
 {
-    const QString configDir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    const QString configPath = configDir + QStringLiteral("/kwinrc");
-    const QString tempPath = configDir + QStringLiteral("/kwinrc.tmp");
-    KConfig tempConfig(tempPath, KConfig::SimpleConfig);
-    KConfigGroup cfg(&tempConfig, QStringLiteral("Effect-%1").arg(QString::fromLatin1(s_configName)));
-    cfg.writeEntry("Vibrance", m_vibrance);
-    cfg.writeEntry("Enabled", m_enabled);
-    cfg.writeEntry("PrimaryOnly", m_primaryOnly);
-    cfg.writeEntry("PrimaryOutput", m_primaryOutputName);
-    cfg.writeEntry("RedGain", static_cast<qreal>(m_rgbGains.x()));
-    cfg.writeEntry("GreenGain", static_cast<qreal>(m_rgbGains.y()));
-    cfg.writeEntry("BlueGain", static_cast<qreal>(m_rgbGains.z()));
+    cfg.writeEntry("Vibrance", vibrance);
+    cfg.writeEntry("Enabled", enabled);
+    cfg.writeEntry("PrimaryOnly", primaryOnly);
+    cfg.writeEntry("PrimaryOutput", primaryOutput);
+    cfg.writeEntry("RedGain", static_cast<qreal>(rgbGains.x()));
+    cfg.writeEntry("GreenGain", static_cast<qreal>(rgbGains.y()));
+    cfg.writeEntry("BlueGain", static_cast<qreal>(rgbGains.z()));
 
-    // Per-app profiles live in a child group; keys are the percent-encoded
-    // "kind:pattern", values "vibrance" plus "|r,g,b" when the profile
-    // carries its own channel gains.
+    // Per-app profiles live in a child group. Keys are the percent-encoded
+    // "kind:pattern", the values are the "vibrance" plus "|r,g,b" when the
+    // profile carries its own per-channel gains.
     //
-    // Write the new entries FIRST and only then drop the keys that no longer
-    // exist. deleteGroup() before the rewrite used to be the window where a
-    // crash (or the destructor's own flush during logout) left kwinrc with
-    // no profiles at all.
+    // Write the new entries first and only then delete the ones that no
+    // longer exist: an earlier version called deleteGroup() up front, which
+    // left a window where a crash (or the destructor's own flush at logout)
+    // could leave kwinrc without any profile at all.
     KConfigGroup rulesCfg = cfg.group(QString::fromLatin1(s_rulesGroupName));
     QStringList order;
-    order.reserve(m_rules.size());
-    for (const AppRule &rule : m_rules) {
+    order.reserve(rules.size());
+    for (const AppRule &rule : rules) {
         const QString id = serializedRule(rule);
         const int firstSep = id.indexOf(QLatin1Char('|'));
         const QString key = QString::fromLatin1(QUrl::toPercentEncoding(id.left(firstSep)));
@@ -1269,46 +1266,44 @@ void VibranceEffect::persist()
         }
     }
     if (order.isEmpty()) {
-        // Nothing left: remove the group itself so a hand-edited kwinrc does
-        // not keep an empty section around. Safe now — the writes above
-        // already replaced every surviving key.
+        // Nothing left: drop the group itself so kwinrc does not carry an
+        // empty section around. Safe now — the writes above already
+        // replaced every surviving key.
         rulesCfg.deleteGroup();
     }
-    // Rules are first-match-wins and KConfig stores them key-sorted, so save
-    // the creation order explicitly (in the parent group, never mixed with
-    // the rule keys). Older builds ignore the extra key.
+    // Rules are first-match-wins and KConfig stores them sorted by key, so
+    // the creation order is persisted explicitly (as a parent-group entry,
+    // never mixed into the rule keys). Older builds ignore the extra key.
     if (order.isEmpty()) {
         cfg.deleteEntry(QString::fromLatin1(s_rulesOrderKey));
     } else {
         cfg.writeEntry(QString::fromLatin1(s_rulesOrderKey), order);
     }
-    const QString backupPath = configPath + QStringLiteral(".bak");
+}
 
-    // Atomic persistence: write to a temp file, fsync, then rename over
-    // kwinrc. A crash at any point leaves either the old file or the new
-    // complete file — never a truncated one.
+void VibranceEffect::persist()
+{
+    // Write through the SAME shared kwinrc config object KWin itself uses.
+    // An earlier version built a standalone SimpleConfig temp file holding
+    // only this effect's group and renamed it over kwinrc — that replaced
+    // the whole file, silently dropping every other KWin setting (window
+    // rules, compositing options, other effects) on the first persist.
+    // The shared config keeps all groups in memory and its sync() is
+    // atomic (temp file + rename internally), so a crash at any point
+    // leaves either the old or the new complete file — never a truncated
+    // one, and never one missing unrelated groups.
+    auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+    KConfigGroup cfg(config, QStringLiteral("Effect-%1").arg(QString::fromLatin1(s_configName)));
+
     m_persisting = true;
-    const bool synced = tempConfig.sync();
+    writeConfigGroup(cfg, m_vibrance, m_enabled, m_primaryOnly, m_primaryOutputName,
+                     m_rgbGains, m_rules);
+    const bool synced = config->sync();
     m_persisting = false;
     m_lastPersistMs = QDateTime::currentMSecsSinceEpoch();
 
     if (!synced) {
-        qWarning() << "Way Vibrance: kwinrc sync failed; keeping previous file";
-        QFile::remove(tempPath);
-        return;
-    }
-    // Keep a backup of the previous file for recovery.
-    if (QFile::exists(configPath)) {
-        QFile::remove(backupPath);
-        QFile::copy(configPath, backupPath);
-    }
-    QFile::remove(configPath);
-    if (!QFile::rename(tempPath, configPath)) {
-        qWarning() << "Way Vibrance: failed to install new kwinrc; restoring backup";
-        QFile::remove(tempPath);
-        if (QFile::exists(backupPath)) {
-            QFile::copy(backupPath, configPath);
-        }
+        qWarning() << "Way Vibrance: kwinrc sync failed; settings stay in memory";
     }
 }
 
