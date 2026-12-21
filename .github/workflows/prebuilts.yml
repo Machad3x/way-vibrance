@@ -7,12 +7,17 @@
 # docker (available on GH runners); it is the same matrix that is verified
 # locally with podman. Package targets are the upstream-supported releases
 # listed in scripts/package.sh — keep them current there and CI follows.
+# The test jobs (unit-tests, build-effect-tests, static-analysis) also run
+# on pushes to main and pull requests, so regressions surface before a tag;
+# only the packaging job stays tag/dispatch-only.
 
 name: prebuilts
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  pull_request:
   workflow_dispatch:
     inputs:
       version:
@@ -52,14 +57,14 @@ jobs:
         # include path identical to the CMake target, or CI diverges from
         # the build users actually install.
         run: |
-          g++ -O1 -std=c++17 -fPIC tests/glob_match_test.cpp -Ieffect -I. \
+          g++ -O1 -std=c++20 -fPIC tests/glob_match_test.cpp -Ieffect -I. \
             $(pkg-config --cflags --libs Qt6Core) -o glob_match_test
           ./glob_match_test
       - name: Build and run reset-button test
         # Same shared header the tray and the profile dialog compile; the
         # widget only needs Qt6Widgets and the offscreen platform plugin.
         run: |
-          g++ -O1 -std=c++17 -fPIC tests/reset_button_test.cpp -Itray \
+          g++ -O1 -std=c++20 -fPIC tests/reset_button_test.cpp -Itray \
             $(pkg-config --cflags --libs Qt6Widgets) -o reset_button_test
           QT_QPA_PLATFORM=offscreen ./reset_button_test
       - name: Build and run theme-style test
@@ -67,14 +72,14 @@ jobs:
         # guards light/dark awareness, WCAG AA contrast on cards, the channel
         # colours and the "colours only, no url()/image()" rule. Qt6Gui only.
         run: |
-          g++ -O1 -std=c++17 -fPIC tests/theme_style_test.cpp -Itray \
+          g++ -O1 -std=c++20 -fPIC tests/theme_style_test.cpp -Itray \
             $(pkg-config --cflags --libs Qt6Gui) -o theme_style_test
           ./theme_style_test
       - name: Build and run preset-segment test
         # Real QButtonGroup + QSlider: exactly one checked segment for a
         # preset, none for a custom value, exclusivity restored afterwards.
         run: |
-          g++ -O1 -std=c++17 -fPIC tests/preset_segment_test.cpp -Itray \
+          g++ -O1 -std=c++20 -fPIC tests/preset_segment_test.cpp -Itray \
             $(pkg-config --cflags --libs Qt6Widgets) -o preset_segment_test
           QT_QPA_PLATFORM=offscreen ./preset_segment_test
       - name: Build and run switch test
@@ -82,7 +87,7 @@ jobs:
         # paints its own track: this guards the whole-row hit target,
         # Enter/Return, visible focus, palette/direction and disabled state.
         run: |
-          g++ -O1 -std=c++17 -fPIC tests/switch_widget_test.cpp -Itray \
+          g++ -O1 -std=c++20 -fPIC tests/switch_widget_test.cpp -Itray \
             $(pkg-config --cflags --libs Qt6Widgets) -o switch_widget_test
           QT_QPA_PLATFORM=offscreen ./switch_widget_test
           QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=2 ./switch_widget_test
@@ -91,7 +96,7 @@ jobs:
         # missing components and pre-release suffixes must never produce a
         # false "update available" prompt. Qt6Core only.
         run: |
-          g++ -O1 -std=c++17 -fPIC tests/version_test.cpp -Itray \
+          g++ -O1 -std=c++20 -fPIC tests/version_test.cpp -Itray \
             $(pkg-config --cflags --libs Qt6Core) -o version_test
           ./version_test
 
@@ -99,7 +104,7 @@ jobs:
         # Security-critical: only a compositor-owned org.wayvibrance is
         # trusted. Qt6DBus only; no KWin runtime needed.
         run: |
-          g++ -O1 -std=c++17 -fPIC tests/dbus_security_test.cpp -Itray \
+          g++ -O1 -std=c++20 -fPIC tests/dbus_security_test.cpp -Itray \
             $(pkg-config --cflags --libs Qt6Core Qt6DBus) -o dbus_security_test
           QT_QPA_PLATFORM=offscreen ./dbus_security_test
 
@@ -150,6 +155,9 @@ jobs:
 
 
   packages:
+    # Tag pushes and manual dispatches only: a plain push/PR has no release
+    # to attach to, and the tag-validation step would fail on a branch name.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     needs: [unit-tests, build-effect-tests]      # red unit tests must gate the artifacts (jobs
                            # run in parallel without this)
     runs-on: ubuntu-latest
