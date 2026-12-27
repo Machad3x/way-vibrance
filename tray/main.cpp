@@ -584,6 +584,11 @@ private Q_SLOTS:
             if (args.at(0).metaType().id() == QMetaType::Bool) {
                 onPrimaryOnlyChanged(args.at(0).toBool());
             }
+        } else if (member == QLatin1String("primaryOutputNameChanged") && args.size() == 1) {
+            if (args.at(0).metaType().id() == QMetaType::QString) {
+                m_primaryOutputSupported = true;
+                Q_EMIT primaryOutputStateFromEffect(true, args.at(0).toString().left(kMaxOutputNameLength));
+            }
         } else if (member == QLatin1String("appRulesChanged") && args.size() == 1) {
             onAppRulesChanged(sanitizeRuleList(args.at(0).toStringList()));
         }
