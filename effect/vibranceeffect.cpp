@@ -97,6 +97,19 @@ static qint64 kwinrcMtime()
     return fi.exists() ? fi.lastModified().toMSecsSinceEpoch() : 0;
 }
 
+/** Splits "app:<glob>" / "title:<glob>" (app is the default); true for title rules. */
+static bool splitPattern(const QString &prefixedPattern, QString &pattern)
+{
+    pattern = prefixedPattern.trimmed();
+    const bool titleMatch = pattern.startsWith(QLatin1String("title:"));
+    if (titleMatch) {
+        pattern = pattern.mid(6).trimmed();
+    } else if (pattern.startsWith(QLatin1String("app:"))) {
+        pattern = pattern.mid(4).trimmed();
+    }
+    return titleMatch;
+}
+
 static bool validFactor(qreal v, qreal &clampedOut)
 {
     if (!std::isfinite(v)) {
@@ -629,14 +642,8 @@ void VibranceEffect::applyRule(const QString &prefixedPattern, qreal vibrance,
         qWarning() << "Way Vibrance: app profile input too long" << prefixedPattern.size();
         return;
     }
-    bool titleMatch = false;
-    QString pattern = prefixedPattern.trimmed();
-    if (pattern.startsWith(QLatin1String("title:"))) {
-        titleMatch = true;
-        pattern = pattern.mid(6).trimmed();
-    } else if (pattern.startsWith(QLatin1String("app:"))) {
-        pattern = pattern.mid(4).trimmed();
-    }
+    QString pattern;
+    const bool titleMatch = splitPattern(prefixedPattern, pattern);
     if (pattern.isEmpty() || pattern.contains(QLatin1Char('|'))) {
         qWarning() << "Way Vibrance: ignoring invalid app profile" << prefixedPattern;
         return;
@@ -741,14 +748,8 @@ void VibranceEffect::setAppRuleName(const QString &prefixedPattern, const QStrin
         qWarning() << "Way Vibrance: app profile input too long" << prefixedPattern.size();
         return;
     }
-    bool titleMatch = false;
-    QString pattern = prefixedPattern.trimmed();
-    if (pattern.startsWith(QLatin1String("title:"))) {
-        titleMatch = true;
-        pattern = pattern.mid(6).trimmed();
-    } else if (pattern.startsWith(QLatin1String("app:"))) {
-        pattern = pattern.mid(4).trimmed();
-    }
+    QString pattern;
+    const bool titleMatch = splitPattern(prefixedPattern, pattern);
     // Cap before trim: QString::left() bounds every later pass over the
     // string; a name longer than the display cap is truncated (as before),
     // just without ever processing the excess.
@@ -778,14 +779,8 @@ void VibranceEffect::removeAppRule(const QString &prefixedPattern)
     if (prefixedPattern.size() > kMaxPrefixedPatternLength) {
         return; // nothing legitimate (or addable) is this long
     }
-    bool titleMatch = false;
-    QString pattern = prefixedPattern.trimmed();
-    if (pattern.startsWith(QLatin1String("title:"))) {
-        titleMatch = true;
-        pattern = pattern.mid(6).trimmed();
-    } else if (pattern.startsWith(QLatin1String("app:"))) {
-        pattern = pattern.mid(4).trimmed();
-    }
+    QString pattern;
+    const bool titleMatch = splitPattern(prefixedPattern, pattern);
     const int removed = m_rules.removeIf([&](const AppRule &rule) {
         return rule.titleMatch == titleMatch && rule.pattern.compare(pattern, Qt::CaseInsensitive) == 0;
     });
