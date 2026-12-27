@@ -1259,84 +1259,6 @@ private:
 #define WAVERBANCE_VERSION "0.0.0"
 #endif
 
-/** Best-effort description of how this build was installed, used to tell the
- *  user *where* to update (we deliberately never run a package manager on
- *  their behalf: that is the distro's job, not the app's). */
-static QString installMethodHint()
-{
-    if (qEnvironmentVariableIsSet("FLATPAK_ID") || QFile::exists(QStringLiteral("/.flatpak-info"))) {
-        return QObject::tr("This copy is a Flatpak. Update it with "
-                           "<code>flatpak update</code> or your software center.");
-    }
-    if (qEnvironmentVariableIsSet("APPIMAGE")) {
-        return QObject::tr("This copy is an AppImage. Download the new AppImage "
-                           "from the release page below.");
-    }
-    if (qEnvironmentVariableIsSet("SNAP")) {
-        return QObject::tr("This copy is a Snap. Update it with "
-                           "<code>sudo snap refresh</code> or your software center.");
-    }
-
-    QString id;
-    QStringList idLike;
-    QFile osRelease(QStringLiteral("/etc/os-release"));
-    if (osRelease.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        const QString text = QString::fromUtf8(osRelease.readAll());
-        for (const QString &line : text.split(QLatin1Char('\n'))) {
-            if (line.startsWith(QLatin1String("ID="))) {
-                id = line.mid(3).remove(QLatin1Char('"')).trimmed();
-            } else if (line.startsWith(QLatin1String("ID_LIKE="))) {
-                idLike = line.mid(8)
-                             .remove(QLatin1Char('"'))
-                             .trimmed()
-                             .split(QLatin1Char(' '), Qt::SkipEmptyParts);
-            }
-        }
-    }
-
-    // Match either the exact ID or a parent distro declared via ID_LIKE, so
-    // derivatives (Zorin, Kali, Nobara, …) still get the right command.
-    const auto familyIs = [&](const QStringList &names) {
-        if (names.contains(id)) {
-            return true;
-        }
-        for (const QString &parent : idLike) {
-            if (names.contains(parent)) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    if (familyIs({QStringLiteral("arch"), QStringLiteral("manjaro"),
-                  QStringLiteral("endeavouros")})) {
-        return QObject::tr("Installed from a package. Update with your package "
-                           "manager, e.g. <code>sudo pacman -Syu</code>.");
-    }
-    if (QFile::exists(QStringLiteral("/run/ostree-booted"))) {
-        return QObject::tr("This is an rpm-ostree (Atomic) system. Update with "
-                           "<code>rpm-ostree update</code>, then reboot.");
-    }
-    if (familyIs({QStringLiteral("fedora"), QStringLiteral("rhel"),
-                  QStringLiteral("centos")})) {
-        return QObject::tr("Installed from a package. Update with "
-                           "<code>sudo dnf upgrade</code>.");
-    }
-    if (familyIs({QStringLiteral("opensuse"), QStringLiteral("suse"),
-                  QStringLiteral("sles")})
-        || id.startsWith(QLatin1String("opensuse"))) {
-        return QObject::tr("Installed from a package. Update with "
-                           "<code>sudo zypper update</code>.");
-    }
-    if (familyIs({QStringLiteral("debian"), QStringLiteral("ubuntu"),
-                  QStringLiteral("linuxmint")})) {
-        return QObject::tr("Installed from a package. Update with "
-                           "<code>sudo apt update &amp;&amp; sudo apt upgrade</code>.");
-    }
-    return QObject::tr("If this build came from a package, update it through "
-                       "your distribution's package manager.");
-}
-
 class TrayWindow : public QMainWindow
 {
     Q_OBJECT
@@ -2178,13 +2100,11 @@ public:
             status->setText(
                 tr("<b>A newer version is available: %1</b><br><br>"
                    "You are running %2.<br><br>"
-                   "%3<br><br>"
-                   "Alternatively, download the package for your system "
-                   "from the release page:<br>"
-                   "<a href=\"%4\">%4</a>")
+                   "Download the package for your system from the release page "
+                   "(or rebuild from source), then log out and back in:<br>"
+                   "<a href=\"%3\">%3</a>")
                     .arg(latestVersion.toHtmlEscaped(),
                          currentVersion,
-                         installMethodHint(),
                          releaseUrl.toHtmlEscaped()));
         });
 
