@@ -19,8 +19,8 @@
 #   1. dependency resolution succeeds (dnf/apt/pacman -U),
 #   2. the expected files are placed,
 #   3. 'wayvibrance --help' runs,
-#   4. the effect plugin dlopens cleanly with the release's libkwin
-#      preloaded — the real ABI smoke test,
+#   4. every library and symbol the effect plugin needs resolves against
+#      the release's libkwin (ldd -r) — the ABI smoke test,
 #   5. the tray starts under the offscreen platform (all GUI/KF6 runtime
 #      deps satisfied) and survives 3 s under its own event loop.
 #
@@ -92,13 +92,14 @@ command -v wayvibrance      >/dev/null || { echo "FAIL: cli missing"; exit 1; }
 command -v wayvibrance-tray >/dev/null || { echo "FAIL: tray missing"; exit 1; }
 echo "-- cli --help --"
 wayvibrance --help >/dev/null
-echo "-- dlopen plugin against this release's libkwin --"
+echo "-- resolve plugin symbols against this release's libkwin --"
 LIBKWIN="$(ldconfig -p | grep -m1 -oE '/[^ ]*libkwin\.so[^ ]*')"
 [ -n "$LIBKWIN" ] || { echo "FAIL: libkwin not found"; exit 1; }
-ldd "$PLUGIN" >/tmp/ldd.out 2>&1 || true
+# -r also resolves every symbol; plain ldd only notices missing libraries.
+ldd -r "$PLUGIN" >/tmp/ldd.out 2>&1 || true
 cat /tmp/ldd.out
-if grep -q "not found" /tmp/ldd.out; then echo "FAIL: unresolved libraries"; exit 1; fi
-echo "dlopen-ok"
+if grep -qE "not found|undefined symbol" /tmp/ldd.out; then echo "FAIL: unresolved libraries or symbols"; exit 1; fi
+echo "symbols-ok"
 echo "-- tray boot (offscreen, dbus session, 3s) --"
 # dbus-run-session lives in different packages across distro releases
 # (Fedora 44: dbus-daemon; Debian/Ubuntu: dbus). Prefer it, but fall back to
