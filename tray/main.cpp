@@ -2253,11 +2253,14 @@ int main(int argc, char *argv[])
 
     auto *openAction = menu->addAction(QIcon::fromTheme(QStringLiteral("preferences-desktop-color")),
                                        QObject::tr("Open Way Vibrance…"));
-    QObject::connect(openAction, &QAction::triggered, [&window] {
+    const auto showWindow = [&window] {
         window.show();
         window.raise();
         window.activateWindow();
-    });
+    };
+    QObject::connect(openAction, &QAction::triggered, &window, showWindow);
+    // Launching the app again while it runs must bring the window back.
+    QObject::connect(&dbusService, &KDBusService::activateRequested, &window, showWindow);
 
     menu->addSeparator();
     auto *enabledAction = menu->addAction(QObject::tr("Enabled"));
