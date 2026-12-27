@@ -1609,11 +1609,22 @@ public:
             }
         };
 
-        connect(addButton, &QPushButton::clicked, this, [controller, this, pushDialog] {
+        // An empty initial pattern means a blank dialog; existing means the
+        // rule is already on the effect.
+        auto openProfileDialog = [controller, this, pushDialog](const ProfileValues &initial, bool existing) {
             ProfileDialog dialog(controller->profilesFullApi(), this);
+            const QString &pattern = initial.prefixedPattern;
+            if (!pattern.isEmpty()) {
+                const bool titleKind = pattern.startsWith(QLatin1String("title:"));
+                dialog.setFields(titleKind, pattern.mid(titleKind ? 6 : 4), initial.vibrancePercent,
+                                 initial.redPercent, initial.greenPercent, initial.bluePercent, initial.displayName);
+            }
+            // For an existing rule, OK with untouched fields must not re-save
+            // (there is nothing new) — only dirty edits matter there.
+            dialog.setAppliedOnce(existing);
             // Remember what Apply last committed so a rename-then-Apply
             // replaces its own previous rule instead of orphaning it.
-            QString lastApplied;
+            QString lastApplied = existing ? pattern : QString();
             QObject::connect(&dialog, &ProfileDialog::applyRequested, &dialog,
                              [&dialog, pushDialog, &lastApplied] {
                 pushDialog(dialog, lastApplied);
@@ -1621,27 +1632,25 @@ public:
                 dialog.setAppliedOnce(true);
             });
             dialog.exec();
+        };
+
+        connect(addButton, &QPushButton::clicked, this, [openProfileDialog] {
+            openProfileDialog(ProfileValues(), false);
         });
-        connect(addFocusedButton, &QPushButton::clicked, this, [controller, this, pushDialog] {
+        connect(addFocusedButton, &QPushButton::clicked, this, [controller, this, openProfileDialog] {
             // The controller may deliver the reply after this window is gone;
             // QPointer makes the late callback a no-op instead of a UAF.
             QPointer<TrayWindow> self(this);
-            controller->requestLastFocusedAppId([controller, self, pushDialog](const QString &id) {
-            if (!self) {
-                return;
-            }
-            ProfileDialog dialog(controller->profilesFullApi(), self.data());
-            if (!id.isEmpty()) {
-                dialog.setFields(false, id, 125);
-            }
-            QString lastApplied;
-            QObject::connect(&dialog, &ProfileDialog::applyRequested, &dialog,
-                             [&dialog, pushDialog, &lastApplied] {
-                pushDialog(dialog, lastApplied);
-                lastApplied = dialog.prefixedPattern();
-                dialog.setAppliedOnce(true);
-            });
-            dialog.exec();
+            controller->requestLastFocusedAppId([self, openProfileDialog](const QString &id) {
+                if (!self) {
+                    return;
+                }
+                ProfileValues initial;
+                if (!id.isEmpty()) {
+                    initial.prefixedPattern = QStringLiteral("app:") + id;
+                    initial.vibrancePercent = 125;
+                }
+                openProfileDialog(initial, false);
             });
         });
         connect(removeButton, &QPushButton::clicked, this, [controller, this] {
@@ -1650,30 +1659,11 @@ public:
                 controller->requestRemoveAppRule(pattern);
             }
         });
-        connect(m_profileList, &QListWidget::itemDoubleClicked, this, [controller, this, pushDialog](QListWidgetItem *item) {
-            if (!item) {
-                return;
-            }
+        connect(m_profileList, &QListWidget::itemDoubleClicked, this, [openProfileDialog](QListWidgetItem *item) {
             ProfileValues values;
-            if (!parseProfileEntry(item->data(Qt::UserRole).toString(), values)) {
-                return;
+            if (item && parseProfileEntry(item->data(Qt::UserRole).toString(), values)) {
+                openProfileDialog(values, true);
             }
-            const QString oldPattern = values.prefixedPattern;
-            const bool titleKind = oldPattern.startsWith(QLatin1String("title:"));
-            ProfileDialog dialog(controller->profilesFullApi(), this);
-            dialog.setFields(titleKind, oldPattern.mid(titleKind ? 6 : 4), values.vibrancePercent,
-                             values.redPercent, values.greenPercent, values.bluePercent, values.displayName);
-            // The rule already exists: OK with untouched fields must not
-            // re-save (there is nothing new) — only dirty edits matter here.
-            dialog.setAppliedOnce(true);
-            QString lastApplied = oldPattern;
-            QObject::connect(&dialog, &ProfileDialog::applyRequested, &dialog,
-                             [&dialog, pushDialog, &lastApplied] {
-                pushDialog(dialog, lastApplied);
-                lastApplied = dialog.prefixedPattern();
-                dialog.setAppliedOnce(true);
-            });
-            dialog.exec();
         });
         connect(controller, &VibranceController::appRulesFromEffect, this, [this](const QStringList &entries) {
             rebuildProfileList(entries);
