@@ -125,6 +125,14 @@ public:
                     WindowPaintData &data)
         -> decltype(effects->drawWindow(renderTarget, viewport, w, mask, region, data)) override;
 
+    // OffscreenEffect opts out, but the vibrance-only path never redirects
+    // windows: without this, a fullscreen window on direct scanout would
+    // bypass KWin's renderer and lose the grade. Only asked while active.
+    bool blocksDirectScanout() const override
+    {
+        return true;
+    }
+
     int requestedEffectChainPosition() const override
     {
         // Run as late as possible so the color grade applies over the final
