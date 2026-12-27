@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Per-channel RGB gain pass for the Way Vibrance effect.
-// Windows reach this shader already color-graded by KWin's built-in linear
-// saturation uniform (the "vibrance"), which OffscreenEffect applies while
-// grabbing; here we only scale the channels, also in linear space, so both
-// adjustments behave consistently and match the scene colorspace.
+// OffscreenEffect grabs the window with neutral paint data and only hands the
+// saturation (the "vibrance") to this shader as a uniform, so it must be
+// applied here, in linear space, exactly like KWin's own base shader does.
 
 #include "colormanagement.glsl"
+#include "saturation.glsl"
 
 uniform sampler2D sampler;
 uniform vec4 modulation;
@@ -21,6 +21,7 @@ void main()
 {
     vec4 tex = texture2D(sampler, texcoord0);
     tex = sourceEncodingToNitsInDestinationColorspace(tex);
+    tex = adjustSaturation(tex);
     tex.rgb *= rgbGain;
     fragColor = nitsToDestinationEncoding(tex * modulation);
 }

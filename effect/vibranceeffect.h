@@ -65,8 +65,8 @@ using WvPaintRegion = QRegion;
  *
  *  - RGB gains active: windows are additionally redirected through
  *    OffscreenEffect with a custom shader that multiplies the channels in
- *    linear space. The grab reuses the built-in saturation, so the vibrance
- *    keeps applying on this path too.
+ *    linear space. The grab itself is neutral, so that shader applies
+ *    the saturation too and the vibrance keeps working on this path.
  *
  * While every value is neutral (1.0), no profile exists, or the effect is
  * disabled, isActive() returns false and KWin runs without touching this
