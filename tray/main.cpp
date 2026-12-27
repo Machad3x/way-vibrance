@@ -265,7 +265,11 @@ public:
     void requestVibrancePercent(int percent)
     {
         m_pendingPercent = percent;
-        m_timer.start();
+        // Throttle, not debounce: restarting a running timer would hold every
+        // update back until the slider stops moving.
+        if (!m_timer.isActive()) {
+            m_timer.start();
+        }
     }
 
     void requestVibranceEnabled(bool enabled)
@@ -375,7 +379,9 @@ public:
         m_pendingGreen = green;
         m_pendingBlue = blue;
         m_rgbPending = true;
-        m_rgbTimer.start();
+        if (!m_rgbTimer.isActive()) {
+            m_rgbTimer.start();
+        }
     }
 
     void requestSetAppRuleFull(const QString &prefixedPattern, double vibrance,
@@ -585,12 +591,10 @@ private Q_SLOTS:
 
     void onVibranceChanged(double value)
     {
-        // Keep the send-dedupe cache aligned with the effect's authoritative
-        // value. Without this, after a CLI/remote change, dragging the slider
-        // back to the last value we sent would be treated as a no-op and the
-        // UI/effect would stay out of sync. A queued local send wins instead.
-        if (m_pendingPercent < 0) {
-            m_lastSent = value;
+        // A queued local change is newer than this echo: showing it would
+        // pull the slider back under the user's pointer.
+        if (m_pendingPercent >= 0) {
+            return;
         }
         Q_EMIT vibranceFromEffect(value);
     }
@@ -607,6 +611,9 @@ private Q_SLOTS:
 
     void onRGBGainsChanged(double red, double green, double blue)
     {
+        if (m_rgbPending) {
+            return; // a queued local change is newer (see onVibranceChanged)
+        }
         Q_EMIT rgbGainsFromEffect(red, green, blue);
     }
 
@@ -748,11 +755,10 @@ private:
         }
         const double value = m_pendingPercent / 100.0;
         m_pendingPercent = -1;
-        if (qFuzzyCompare(value, m_lastSent)) {
-            return;
-        }
-        m_lastSent = value;
         send(QStringLiteral("setVibrance"), {value});
+        // The effect stays silent when the value is unchanged, and echoes were
+        // skipped while this one was queued: refresh every view from here.
+        Q_EMIT vibranceFromEffect(value);
     }
 
     void attachInterface()
@@ -819,7 +825,6 @@ private:
         ++m_refreshSeq; // drop any in-flight refresh replies with the old owner
         ++m_lastFocusedSeq; // and any last-focused reply from the old owner
         m_attached = false;
-        m_lastSent = -1.0;
         m_lastFocusedPending = false;
         m_lastFocusedCb = nullptr;
         setProfilesSupported(false);
@@ -854,7 +859,6 @@ private:
     int m_gainMask = 0; // bits 0-2 arrived (r,g,b); bit 3 = poisoned
     QTimer m_timer;
     int m_pendingPercent = -1;
-    double m_lastSent = -1.0;
     QTimer m_rgbTimer;
     double m_pendingRed = 1.0;
     double m_pendingGreen = 1.0;
