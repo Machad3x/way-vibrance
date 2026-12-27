@@ -1098,7 +1098,7 @@ public:
                 updateButtons();
             }
         });
-        connect(m_pattern, &QLineEdit::textChanged, this, [this] { validate(); markDirty(); });
+        connect(m_pattern, &QLineEdit::textChanged, this, [this] { markDirty(); });
 
         resize(460, fullApi ? 380 : 260);
         updateButtons();
@@ -1124,7 +1124,6 @@ public:
         // setValue() only emits valueChanged when the value actually
         // changes, so the group needs an explicit sync for a no-op edit.
         wvseg::syncPresetGroup(m_presetGroup, m_vibSlider->value());
-        validate();
         updateButtons();
     }
 
@@ -1189,7 +1188,14 @@ private:
 
     void updateButtons()
     {
-        m_applyButton->setEnabled(m_dirty);
+        const QString body = m_pattern->text().trimmed();
+        // '|' is our serialization separator — patterns containing it would
+        // round-trip wrongly, so they are not accepted (the effect rejects
+        // them too). Applying an invalid rename would remove the old rule and
+        // have the new one refused, so Apply needs the same check as OK.
+        const bool valid = !body.isEmpty() && !body.contains(QLatin1Char('|'));
+        m_okButton->setEnabled(valid);
+        m_applyButton->setEnabled(valid && m_dirty);
     }
 
     void makeSliderRow(QVBoxLayout *layout, const QString &channel,
@@ -1221,15 +1227,6 @@ private:
             value->setText(QStringLiteral("%1%").arg(percent));
             markDirty();
         });
-    }
-
-    void validate()
-    {
-        const QString body = m_pattern->text().trimmed();
-        // '|' is our serialization separator — patterns containing it would
-        // round-trip wrongly, so they are not accepted (the effect rejects
-        // them too).
-        m_okButton->setEnabled(!body.isEmpty() && !body.contains(QLatin1Char('|')));
     }
 
     QComboBox *m_kind = nullptr;
