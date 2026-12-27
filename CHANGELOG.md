@@ -7,6 +7,22 @@ All notable changes to Way Vibrance are documented here. Format based on
 ## [Unreleased]
 
 ### Fixed
+- Fullscreen windows no longer lose the vibrance to direct scanout: the effect
+  now opts out of it while active.
+- Vibrance keeps working when any RGB gain differs from 100%; the offscreen
+  shader used to ignore the saturation entirely.
+- Profile editor: *Apply* with an empty or invalid pattern deleted the profile
+  being edited. It is now disabled, like *OK*.
+- A change made within the 500 ms save delay could be reverted by any file
+  change in `~/.config` or a KWin reconfigure; it is now saved first.
+- A window whose title once exceeded 1024 characters lost its profile until
+  the rules changed; long titles now only affect `title:` rules, temporarily.
+- Tray sliders update the screen while being dragged, not only after a pause.
+- The tray explains when KWin refuses to load the effect (typically after a
+  KWin update), and follows a primary output picked elsewhere (e.g. the CLI).
+- Launching the tray again while it runs shows its window.
+- *From last focused…* works right after the effect loads.
+- Package verification now detects unresolved symbols (`ldd -r`).
 - `kwinrc` persistence no longer replaces the whole file. The old temp-file +
   rename path wrote a standalone config holding only the effect's group and
   renamed it over `kwinrc`, wiping every other KWin setting (window rules,
@@ -24,6 +40,9 @@ All notable changes to Way Vibrance are documented here. Format based on
   does not exist.
 
 ### Changed
+- The update dialog links the release page instead of suggesting distro
+  upgrade commands, which cannot deliver these packages.
+- CI actions are pinned to commit hashes.
 - CI test jobs compile with `-std=c++20`, matching the CMake build; they
   previously used C++17 and could miss a C++20-only regression.
 - The `prebuilts` workflow runs its test jobs on pushes to `main` and pull

@@ -91,8 +91,9 @@ environment: **CachyOS, Plasma 6.3.1, KWin 6.8.2, Qt 6.12, Wayland session**
   own pattern (color-blindness): `redirect(w)` + `setShader(w, shader)` per
   window; **non-redirected windows are forwarded to `effects->drawWindow`
   normally** — i.e. the cost can be toggled per state, and uniform vibrance
-  stays active on the normal path. The grab applies `WindowPaintData`
-  (saturation included) before the custom shader.
+  stays active on the normal path. The grab itself uses a *neutral*
+  `WindowPaintData`; the saturation only reaches the custom shader as a
+  uniform, so the shader must apply it (`saturation.glsl`).
 - `ShaderManager::instance()->generateShaderFromFile(ShaderTrait::MapTexture,
   QString(), ":/...frag")` → `unique_ptr<GLShader>`; named uniforms via
   `ShaderBinder` + `setUniform("name", QVector3D/float/…)`. All public.

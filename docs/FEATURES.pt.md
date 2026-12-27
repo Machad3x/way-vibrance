@@ -31,7 +31,7 @@ compilar e usar. Voltar ao [README](../README.pt.md) ·
     nem passe extra.
   - **Ganhos RGB por canal**: quando qualquer canal ≠ 100%, as janelas
     passam pelo caminho *offscreen* (`OffscreenEffect`) com shader GLSL
-    próprio que multiplica os canais em espaço linear. Com todos os canais
+    próprio que aplica a vibrância e multiplica os canais em espaço linear. Com todos os canais
     em 100%, nada é redirecionado e o custo volta a zero.
   - **Todo trabalho GL acontece dentro de `drawWindow`** (único ponto com
     contexto GL garantido corrente): instâncias de shader são criadas e
@@ -101,8 +101,8 @@ no segundo monitor mantêm o visual.
   trim/comparação/persistência chega a ver entrada de megabytes. As
   identidades vindas das janelas (título, WM_CLASS, app_id) também são
   limitadas a 1024 caracteres antes de qualquer comparação no caminho de
-  pintura, e uma identidade acima do teto fica simplesmente fora do match
-  de perfis — um cliente despejando nomes de janela de megabytes não
+  pintura, e um texto acima do teto conta como vazio enquanto continuar
+  longo (regras sobre os outros textos seguem valendo) — um cliente despejando nomes de janela de megabytes não
   consegue cobrar isso do compositor. Os padrões são
   comparados por um matcher de glob dedicado de custo limitado: no pior caso
   padrão × texto (≤ 128 × 1024 caracteres) sob um orçamento explícito de
@@ -147,16 +147,12 @@ A janela da bandeja tem uma entrada **Menu** com duas ações (também no menu d
 - **Verificar atualizações…** — consulta `api.github.com` pela tag da release
   mais recente e compara com a versão em execução (de forma semântica,
   tolerando prefixo `v` e sufixos de pré-release). Se existir uma tag mais
-  nova, a janela mostra o **comando de atualização correto para o modo de
-  instalação**: Flatpak (`flatpak update`), Snap (`snap refresh`), AppImage
-  (baixe o novo AppImage) ou o gerenciador da distro (`pacman`, `dnf`,
-  `zypper`, `apt`; `ID_LIKE` é respeitado, então derivados casam com a
-  família do pai). Também sempre exibe o link da **página de releases no
-  GitHub**, para baixar o pacote do seu sistema diretamente quando o
-  gerenciador ainda não tiver a versão nova.
+  nova, a janela mostra o link da **página de releases no GitHub**, onde está
+  o pacote do seu sistema: os pacotes não estão em nenhum repositório de
+  distro, então só atualizar o sistema não traz a versão nova.
 
-O Way Vibrance **nunca baixa nem instala nada sozinho**: atualizar é papel do
-gerenciador de pacotes, e o app só indica o lugar certo. A verificação é
+O Way Vibrance **nunca baixa nem instala nada sozinho**: o app só
+indica o lugar certo. A verificação é
 manual (sem polling em segundo plano) e o único dado enviado é um
 `User-Agent` genérico.
 
@@ -263,8 +259,10 @@ Instalações via pacote se desfazem pelo gerenciador de pacotes.
 - "Monitor primário" mira a saída escolhida por nome de conector — sem
   escolha, usa-se a **primeira** saída; reselecione após mudar a configuração
   de monitores.
-- Com efeito de janela ativo, janelas em fullscreen exclusivo podem perder o
-  fast path de direct scanout do compositor (leve custo de latência; medir).
+- Com o efeito ativo (qualquer valor não neutro, ou qualquer perfil), janelas
+  em tela cheia não usam o fast path de direct scanout: ele contornaria o
+  renderizador do KWin e perderia a cor. Leve custo de latência; desligue o
+  efeito para recuperar o fast path.
 - Distros imutáveis (Silverblue/Kinoite/SteamOS): o KWin só carrega efeitos
   de diretórios de sistema — escopo de usuário foi testado e **não**
   funciona (6.3–6.8). Use o RPM prebuilt com `rpm-ostree install`. No
@@ -335,8 +333,8 @@ visualmente equivalente e igualmente inerte frente aos jogos.
 termos absolutos, e técnicas que de fato orbitam o jogo (injeção estilo
 ReShade dentro do processo, overlays, leitores de memória) são outra
 categoria — este projeto é deliberadamente não isso. O único efeito
-colateral relevante para jogos é o de direct scanout já documentado: com um
-efeito de janela ativo, fullscreen exclusivo pode passar pelo compositor
+colateral relevante para jogos é o de direct scanout já documentado: com o
+efeito ativo, a tela cheia passa pelo compositor
 (custo leve de latência), nunca um evento de detecção.
 
 A pegada é auditável e autossuficiente: código aberto, apenas userspace,

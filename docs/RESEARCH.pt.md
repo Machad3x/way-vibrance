@@ -89,8 +89,8 @@ referência: **CachyOS, Plasma 6.31, KWin 6.8.2, Qt 6.12, sessão Wayland**
   janela; **janelas não redirecionadas são encaminhadas a
   `effects->drawWindow` normalmente** — ou seja, dá para ligar/desligar o
   custo por estado, e a vibrância por uniform continua ativa no caminho
-  normal. O grab aplica o `WindowPaintData` (inclusive saturação) antes do
-  shader custom.
+  normal. O grab usa um `WindowPaintData` *neutro*; a saturação só chega ao
+  shader custom como uniform, então é ele que a aplica (`saturation.glsl`).
 - `ShaderManager::instance()->generateShaderFromFile(ShaderTrait::MapTexture,
   QString(), ":/...frag")` → `unique_ptr<GLShader>`; uniforms por nome via
   `ShaderBinder` + `setUniform("nome", QVector3D/float/…)`. Tudo público.

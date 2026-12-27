@@ -30,7 +30,8 @@ and run. Back to [README](../README.md) · [Roadmap](ROADMAP.md).
     or adding passes.
   - **Per-channel RGB gains**: when any channel differs from 100%, windows
     are additionally routed through `OffscreenEffect` with a custom GLSL
-    shader multiplying the channels in linear space. With all channels at
+    shader applying the vibrance and multiplying the channels in linear
+    space. With all channels at
     100% nothing is redirected and the cost is back to zero.
   - **All GL work happens inside `drawWindow`** (the only place the GL
     context is guaranteed current): shader instances are created and
@@ -97,8 +98,8 @@ monitor's game keeps its look.
   characters, output names ≤ 256), so no trim/compare/persist path ever
   sees megabyte input. Window-supplied identity strings (title, WM_CLASS,
   app_id) are likewise capped at 1024 characters before the paint path
-  compares or matches them, and an over-cap identity is simply excluded
-  from profile matching — a client spamming megabyte window names cannot
+  compares or matches them, and an over-cap string counts as empty for as
+  long as it stays that long (rules on the other strings keep working) — a client spamming megabyte window names cannot
   charge the compositor for it. Patterns are matched by a
   dedicated glob matcher with bounded cost: worst case pattern × text
   (≤ 128 × 1024 chars) under an explicit step budget above that product —
@@ -140,18 +141,13 @@ the tray icon's context menu, so they work with the window hidden):
   running version, and the GitHub link.
 - **Check for Updates…** — asks `api.github.com` for the latest release tag
   and compares it with the running build (semantically, tolerating a `v`
-  prefix and pre-release suffixes). When a newer tag exists, the dialog shows
-  the **correct update command for how this copy was installed**: Flatpak
-  (`flatpak update`), Snap (`snap refresh`), AppImage (download the new
-  AppImage) or the distro's package manager (`pacman`, `dnf`, `zypper`,
-  `apt`; `ID_LIKE` is honoured so derivatives match their parent family).
-  It also always links the **GitHub release page**, so you can grab the
-  package for your system directly when the package manager does not carry
-  the new version yet.
+  prefix and pre-release suffixes). When a newer tag exists, the dialog links
+  the **GitHub release page**, where the package for your system is: the
+  packages are not in any distro repository, so a system upgrade alone does
+  not bring the new version.
 
 Way Vibrance deliberately **never downloads or installs anything itself**:
-updating is the package manager's job, and the app only points you at the
-right place. The check is manual (no background polling) and the only data
+the app only points you at the right place. The check is manual (no background polling) and the only data
 sent is a generic `User-Agent`.
 
 ## CLI reference
@@ -256,9 +252,10 @@ manifest nor a planted `bin ->` symlink can smuggle unrelated paths into
 - "Primary monitor" mode targets the output you pick by connector name —
   with no pick, the **first** output is used; re-pick after changing the
   monitor setup.
-- With any window effect active, exclusive-fullscreen windows may lose the
-  direct-scanout fast path in the compositor (small latency cost; worth
-  measuring).
+- While the effect is active (any non-neutral value, or any profile),
+  fullscreen windows do not use the direct-scanout fast path: scanout would
+  bypass KWin's renderer and lose the grade. Small latency cost; turn the
+  effect off to get the fast path back.
 - Immutable distros (Silverblue/Kinoite/SteamOS): KWin only loads effects
   from system plugin directories — user-scope paths were tested and do not
   work (6.3–6.8). Use the prebuilt RPM with `rpm-ostree install`. On
@@ -329,8 +326,8 @@ with respect to games.
 terms, and techniques that do sit close to games (ReShade-style in-game
 injection, overlays, memory readers) are a different category — this
 project is deliberately not one of them. The only game-relevant side effect
-here is the documented direct-scanout one: with a window effect active,
-exclusive fullscreen may go through the compositor (a small latency cost),
+here is the documented direct-scanout one: with the effect active,
+fullscreen goes through the compositor (a small latency cost),
 never a detection event.
 
 The footprint is auditable and self-contained: open source, userspace only,
