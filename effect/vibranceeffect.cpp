@@ -842,45 +842,23 @@ void VibranceEffect::resolveWindow(EffectWindow *w)
 {
     WindowMatch &entry = m_windowMatch[w];
     static const QString s_noString;
-    const QString &rawClass = w->window() ? w->window()->resourceClass() : s_noString;
-    const QString &rawName = w->window() ? w->window()->resourceName() : s_noString;
-    // Fast path for already-oversize windows: no identity (including caption)
-    // reads needed when the match stamp is unchanged.
-    if (entry.oversize && entry.stamp == m_matchStamp) {
-        return;
-    }
-    // Class/name oversize can be decided without reading the caption.
-    const bool classOrNameOversize = rawClass.size() > kMaxWindowIdentityLength
-        || rawName.size() > kMaxWindowIdentityLength;
-    if (classOrNameOversize) {
-        entry.stamp = m_matchStamp;
-        entry.oversize = true;
-        entry.idA.clear();
-        entry.idB.clear();
-        entry.caption.clear();
-        entry.ruleIndex = -1;
-        return;
-    }
-    // Only read the caption when class/name are within limits.
-    const QString &rawCaption = w->caption();
     // Cap before anything touches these (compare/match/store): a window
-    // claiming megabyte identities costs this path at most kMaxWindow-
-    // IdentityLength per frame and is excluded from profile matching —
-    // an oversized identity is not a style anyone can name with a glob.
-    if (rawCaption.size() > kMaxWindowIdentityLength) {
-        entry.stamp = m_matchStamp;
-        entry.oversize = true;
-        entry.idA.clear();
-        entry.idB.clear();
-        entry.caption.clear();
-        entry.ruleIndex = -1;
-        return;
-    }
-    if (entry.stamp == m_matchStamp && !entry.oversize && entry.idA == rawClass && entry.idB == rawName && entry.caption == rawCaption) {
+    // claiming megabyte identities must not charge the paint path. An
+    // over-cap string counts as empty, so only the rules that would have
+    // matched on it are affected, and only while it stays that long.
+    const auto capped = [](const QString &s) -> const QString & {
+        return s.size() > kMaxWindowIdentityLength ? s_noString : s;
+    };
+    const QString fullClass = w->window() ? w->window()->resourceClass() : QString();
+    const QString fullName = w->window() ? w->window()->resourceName() : QString();
+    const QString fullCaption = w->caption();
+    const QString &rawClass = capped(fullClass);
+    const QString &rawName = capped(fullName);
+    const QString &rawCaption = capped(fullCaption);
+    if (entry.stamp == m_matchStamp && entry.idA == rawClass && entry.idB == rawName && entry.caption == rawCaption) {
         return;
     }
     entry.stamp = m_matchStamp;
-    entry.oversize = false;
     entry.idA = rawClass;
     entry.idB = rawName;
     entry.caption = rawCaption;
