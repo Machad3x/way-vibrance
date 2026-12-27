@@ -203,8 +203,8 @@ private:
     /**
      * Async probe chain over the KWin effect services: isEffectLoaded with
      * a bounded timeout (a wedged compositor cannot freeze the tray), then
-     * fire-and-forget loadEffect. If the effect comes up it registers
-     * org.wayvibrance and the service watcher attaches to it.
+     * loadEffect. If the effect comes up it registers org.wayvibrance and the
+     * service watcher attaches to it; an explicit refusal is reported.
      */
     void tryLoadEffectVia(const QString &service, int fallbacksLeft)
     {
@@ -230,13 +230,23 @@ private:
                     // Plain async message: constructing a QDBusInterface here
                     // would introspect the service synchronously (Qt's 25 s
                     // default timeout), defeating the bounded probe above.
-                    const auto fireLoad = [](const QString &target) {
+                    const auto fireLoad = [this](const QString &target) {
                         QDBusMessage load = QDBusMessage::createMethodCall(
                             target, QStringLiteral("/Effects"),
                             QStringLiteral("org.kde.kwin.Effects"),
                             QStringLiteral("loadEffect"));
                         load.setArguments({QString::fromLatin1(s_effectId)});
-                        QDBusConnection::sessionBus().asyncCall(load, kRefreshTimeoutMs);
+                        auto *loading = new QDBusPendingCallWatcher(
+                            QDBusConnection::sessionBus().asyncCall(load, kRefreshTimeoutMs), this);
+                        connect(loading, &QDBusPendingCallWatcher::finished, this,
+                                [this](QDBusPendingCallWatcher *l) {
+                                    l->deleteLater();
+                                    // An error only means this service is absent.
+                                    if (!l->isError() && !l->reply().arguments().value(0).toBool()
+                                        && !m_attached) {
+                                        Q_EMIT effectLoadRefused();
+                                    }
+                                });
                     };
                     fireLoad(service);
                     if (service != QLatin1String(kServices[0])) {
@@ -516,6 +526,8 @@ public:
 
 Q_SIGNALS:
     void availableChanged(bool available);
+    /** KWin answered loadEffect with "no" (typically a plugin/KWin version mismatch). */
+    void effectLoadRefused();
     /** Emitted when the value changed remotely (effect/CLI), not by this UI. */
     void vibranceFromEffect(double value);
     void enabledFromEffect(bool enabled);
@@ -1359,6 +1371,7 @@ public:
         columns->addWidget(m_sidePane, 4);
 
         m_statusLabel = new QLabel(central);
+        m_statusLabel->setWordWrap(true);
         outerLayout->addWidget(m_statusLabel);
 
         // The primary slider lives in a card like every other section, so
@@ -1881,6 +1894,12 @@ public:
                                              : tr("The effect is not loaded in KWin."));
             setEffectControlsEnabled(available);
             m_loadButton->setVisible(!available);
+        });
+
+        connect(controller, &VibranceController::effectLoadRefused, this, [this] {
+            m_statusLabel->setText(tr("KWin refused to load the effect. After a KWin update, install the matching "
+                                      "Way Vibrance package (or rebuild it), then log out and back in. "
+                                      "OpenGL compositing is required."));
         });
 
         m_controller = controller;
