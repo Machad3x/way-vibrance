@@ -90,6 +90,13 @@ static constexpr qint64 kShaderRetryDelayMs = 1000;
 // finiteness is validated before clamping everywhere a factor enters.
 static QVector3D clampGains(qreal red, qreal green, qreal blue);
 
+static qint64 kwinrcMtime()
+{
+    const QFileInfo fi(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                       + QStringLiteral("/kwinrc"));
+    return fi.exists() ? fi.lastModified().toMSecsSinceEpoch() : 0;
+}
+
 static bool validFactor(qreal v, qreal &clampedOut)
 {
     if (!std::isfinite(v)) {
@@ -128,40 +135,35 @@ VibranceEffect::VibranceEffect()
     m_fsWatcher->addPath(configDir);
     m_fsWatcher->addPath(configDir + QStringLiteral("/kwinrc"));
     auto reloadIfChanged = [this, configDir]() {
-        const QFileInfo fi(configDir + QStringLiteral("/kwinrc"));
-        if (!fi.exists()) {
+        const qint64 mtime = kwinrcMtime();
+        if (mtime == 0) {
             return;
         }
-        const qint64 mtime = fi.lastModified().toMSecsSinceEpoch();
-        if (m_lastConfigMtime != 0 && mtime == m_lastConfigMtime) {
-            return;
-        }
-        if (m_persisting) {
-            return;
-        }
-        if (QDateTime::currentMSecsSinceEpoch() - m_lastPersistMs < 2000) {
-            return; // ignore our own recent sync
-        }
-        m_lastConfigMtime = mtime;
-        // Re-arm the file watch, which atomic renames drop.
+        // Re-arm the file watch, which atomic renames (our own included) drop.
         if (!m_fsWatcher->files().contains(configDir + QStringLiteral("/kwinrc"))) {
             m_fsWatcher->addPath(configDir + QStringLiteral("/kwinrc"));
         }
+        if (mtime == m_lastConfigMtime) {
+            return; // our own write, or an unrelated file in the directory
+        }
+        m_lastConfigMtime = mtime;
         reloadConfig();
     };
-    connect(m_fsWatcher, &QFileSystemWatcher::directoryChanged, this, [reloadIfChanged](const QString &) {
-        reloadIfChanged();
-    });
-    connect(m_fsWatcher, &QFileSystemWatcher::fileChanged, this, [reloadIfChanged](const QString &) {
-        reloadIfChanged();
-    });
-    // Seed the baseline mtime so the first external change is detected.
-    {
-        const QFileInfo fi(configDir + QStringLiteral("/kwinrc"));
-        if (fi.exists()) {
-            m_lastConfigMtime = fi.lastModified().toMSecsSinceEpoch();
+    // Let the writer finish first: an in-place save truncates the file before
+    // filling it, and reading it at that moment would load the defaults.
+    auto *reloadTimer = new QTimer(this);
+    reloadTimer->setSingleShot(true);
+    reloadTimer->setInterval(100);
+    connect(reloadTimer, &QTimer::timeout, this, reloadIfChanged);
+    const auto scheduleReload = [reloadTimer] {
+        if (!reloadTimer->isActive()) {
+            reloadTimer->start();
         }
-    }
+    };
+    connect(m_fsWatcher, &QFileSystemWatcher::directoryChanged, this, scheduleReload);
+    connect(m_fsWatcher, &QFileSystemWatcher::fileChanged, this, scheduleReload);
+    // Seed the baseline mtime so the first external change is detected.
+    m_lastConfigMtime = kwinrcMtime();
 
     connect(effects, &EffectsHandler::windowDeleted, this, &VibranceEffect::onWindowDeleted);
     connect(effects, &EffectsHandler::windowActivated, this, &VibranceEffect::onWindowActivated);
@@ -383,6 +385,12 @@ QStringList VibranceEffect::screenList() const
 
 void VibranceEffect::reloadConfig()
 {
+    // A change still waiting for the debounce exists only in memory: write it
+    // first, or re-reading the file would silently revert it.
+    if (m_persistTimer->isActive()) {
+        m_persistTimer->stop();
+        persist();
+    }
     auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     config->reparseConfiguration();
     KConfigGroup cfg(config, QStringLiteral("Effect-%1").arg(QString::fromLatin1(s_configName)));
@@ -1299,12 +1307,10 @@ void VibranceEffect::persist()
     auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     KConfigGroup cfg(config, QStringLiteral("Effect-%1").arg(QString::fromLatin1(s_configName)));
 
-    m_persisting = true;
     writeConfigGroup(cfg, m_vibrance, m_enabled, m_primaryOnly, m_primaryOutputName,
                      m_rgbGains, m_rules);
     const bool synced = config->sync();
-    m_persisting = false;
-    m_lastPersistMs = QDateTime::currentMSecsSinceEpoch();
+    m_lastConfigMtime = kwinrcMtime(); // so the watcher skips our own write
 
     if (!synced) {
         qWarning() << "Way Vibrance: kwinrc sync failed; settings stay in memory";

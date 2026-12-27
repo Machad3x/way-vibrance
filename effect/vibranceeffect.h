@@ -307,9 +307,7 @@ private:
     QTimer *m_persistTimer = nullptr;
     QTimer *m_repaintTimer = nullptr;
     QFileSystemWatcher *m_fsWatcher = nullptr;
-    bool m_persisting = false;
-    qint64 m_lastPersistMs = 0;
-    qint64 m_lastConfigMtime = 0;
+    qint64 m_lastConfigMtime = 0; // newest kwinrc we already know, own writes included
     std::unique_ptr<GLShader> m_shader;
 };
 

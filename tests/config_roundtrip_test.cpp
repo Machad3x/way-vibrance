@@ -165,6 +165,24 @@ static void persistenceGuarantees()
     }
 }
 
+// A change still inside the save debounce must survive a config reload, and
+// the effect must keep fullscreen windows off direct scanout.
+static void liveEffectGuarantees()
+{
+    KWin::VibranceEffect effect;
+    check(effect.blocksDirectScanout(), "direct scanout blocked while active");
+    effect.setVibrance(1.7);
+    effect.reconfigure(KWin::Effect::ReconfigureAll);
+    check(qFuzzyCompare(effect.vibrance(), 1.7), "unsaved change survives a reload");
+
+    // External edits are still honoured when nothing is pending.
+    KConfig external(QStringLiteral("kwinrc"));
+    external.group(QStringLiteral("Effect-wayvibrance")).writeEntry("Vibrance", 0.6);
+    check(external.sync(), "external edit sync");
+    effect.reconfigure(KWin::Effect::ReconfigureAll);
+    check(qFuzzyCompare(effect.vibrance(), 0.6), "external edit picked up");
+}
+
 int main(int argc, char **argv)
 {
     // Redirect all config access to a throwaway directory BEFORE anything
@@ -175,6 +193,8 @@ int main(int argc, char **argv)
         return 1;
     }
     qputenv("XDG_CONFIG_HOME", cfgDir.path().toUtf8());
+    // The effect registers org.wayvibrance: keep it off the real session bus.
+    qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent");
 
     QCoreApplication app(argc, argv);
 
@@ -251,6 +271,7 @@ int main(int argc, char **argv)
     }
 
     persistenceGuarantees();
+    liveEffectGuarantees();
 
     if (s_failures == 0) {
         std::printf("config round-trip and persistence guarantees: OK\n");
