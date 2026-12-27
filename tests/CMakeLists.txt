@@ -83,3 +83,29 @@ target_include_directories(dbus_security_test PRIVATE ${CMAKE_SOURCE_DIR}/tray)
 add_test(NAME dbus_security_test COMMAND dbus_security_test)
 set_tests_properties(dbus_security_test PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Versioned guarantees for the tray's dialog validation and echo handling.
+# The classes live in tray/main.cpp, so the test compiles that file; its
+# main.moc is generated explicitly because AUTOMOC only scans own sources.
+qt6_generate_moc(${CMAKE_SOURCE_DIR}/tray/main.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/tray_moc/main.moc)
+add_executable(tray_logic_test tray_logic_test.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/tray_moc/main.moc)
+set_target_properties(tray_logic_test PROPERTIES AUTOMOC OFF)
+target_link_libraries(tray_logic_test PRIVATE
+    Qt6::Network
+    Qt6::Widgets
+    Qt6::DBus
+    KF6::CoreAddons
+    KF6::DBusAddons
+    KF6::GlobalAccel
+    KF6::ConfigCore
+)
+target_include_directories(tray_logic_test PRIVATE
+    ${CMAKE_CURRENT_BINARY_DIR}/tray_moc
+    ${CMAKE_SOURCE_DIR}/tray
+    ${CMAKE_SOURCE_DIR}
+)
+add_test(NAME tray_logic_test COMMAND tray_logic_test)
+set_tests_properties(tray_logic_test PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
