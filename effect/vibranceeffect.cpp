@@ -180,6 +180,9 @@ VibranceEffect::VibranceEffect()
 
     connect(effects, &EffectsHandler::windowDeleted, this, &VibranceEffect::onWindowDeleted);
     connect(effects, &EffectsHandler::windowActivated, this, &VibranceEffect::onWindowActivated);
+    if (effects) {
+        onWindowActivated(effects->activeWindow()); // focused before we loaded
+    }
     connect(effects, &EffectsHandler::screenAdded, this, [this]() {
         m_screensCacheValid = false;
     });
