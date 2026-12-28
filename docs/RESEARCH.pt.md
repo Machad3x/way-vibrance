@@ -1,9 +1,9 @@
-[English](RESEARCH.md) | [Português](RESEARCH.pt.md)
+[English](RESEARCH.md) | [Português](RESEARCH.pt.md) | [简体中文](RESEARCH.zh.md)
 
 # Pesquisa de viabilidade — KWin 6.8 / Wayland (2026-11-05)
 
-Notas técnicos que fundamentaram a arquitetura do Way Vibrance. Ambiente de
-referência: **CachyOS, Plasma 6.31, KWin 6.8.2, Qt 6.12, sessão Wayland**
+Notas técnicas que fundamentaram a arquitetura do Way Vibrance. Ambiente de
+referência: **CachyOS, Plasma 6.3.1, KWin 6.8.2, Qt 6.12, sessão Wayland**
 (`qdbus6 org.kde.KWin /KWin supportInformation`).
 
 > Projeto criado vibe-coded com auxílio de IA (OpenCode), sob revisão do
@@ -14,7 +14,7 @@ referência: **CachyOS, Plasma 6.31, KWin 6.8.2, Qt 6.12, sessão Wayland**
 - No Windows o vibrance-gui escreve no **CTM (Color Transformation Matrix)**
   via API do driver (NVML/ADL) ou registra um filtro no pipeline.
 - No Wayland o **compositor é o DRM master**; nenhum app de usuário pode
-  programar CTM/gamma do KMS (por isso `xrandr --set CTM`, `vibrant-cli`,
+  programar CTM/gamma do KMS (por isso `xrandr --set-output-ctm`, `vibrant-cli`,
   etc. não funcionam). O máximo fora do compositor é *color-management*
   ICC/HDR do próprio KWin — não serve para um boost global instantâneo.
 - Conclusão: o lugar correto é **dentro do compositor**, como efeito de pós
@@ -46,7 +46,7 @@ referência: **CachyOS, Plasma 6.31, KWin 6.8.2, Qt 6.12, sessão Wayland**
 - `metadata.json`: `KPlugin.{Id, Name, Description, Icon, Category:
   "Appearance", ServiceTypes:["KWin/Effect"], Version, EnabledByDefault:false}`.
 - `main.cpp`: `KWIN_EFFECT_FACTORY_SUPPORTED(ClassName, "metadata.json",
-  <suported code>)` (macro em `effect/effect.h`; gera um
+  <supported code>)` (macro em `effect/effect.h`; gera um
   `EffectPluginFactory` com IID `org.kde.kwin.EffectPluginFactory<kwinversão>`)
   + `#include "main.moc"`.
 - CMake: `find_package(KWin REQUIRED)` → alvo **`KWin::kwin`**
@@ -152,8 +152,16 @@ referência: **CachyOS, Plasma 6.31, KWin 6.8.2, Qt 6.12, sessão Wayland**
   gate é comportamental: `supported()` checa composição OpenGL em runtime, e
   um `#error` de piso exige apenas `KWIN_EFFECT_API_VERSION_MINOR >= 236`
   (o que a API expõe desde o KWin 6.0).
-- Tray e CLI usam **somente D-Bus** (`org.wayvibrance`,
-  `org.kde.kwin.Effects`) — estáveis em todo Plasma 6, zero pin.
+- Tray, CLI e o próprio serviço `org.wayvibrance` do efeito ancoram a confiança
+  no **processo do compositor**, pela posse de `org.kde.KWin` — o único nome
+  D-Bus que o compositor possui incondicionalmente em todo release do Plasma 6
+  (novo ou antigo). A identidade é o PID: um processo da sessão pode tomar
+  qualquer nome conhecido primeiro, trocar o dono e falsificar a UI enviando
+  respostas D-Bus de aparência válida. Ancorar no nome deixaria esse processo
+  passar por uma checagem ingênua de `GetNameOwner`; ancorar no processo o
+  rejeita antes que qualquer método chegue à UI. A confiança é revalidada a
+  cada troca de dono no tray, e a mesma checagem roda no
+  `verify_effect_owner()` da CLI, para manter os dois consistentes.
 - O plugin é compilado contra o KWin instalado (`find_package(KWin REQUIRED)`
   sem teto de versão). A API pública usada
   (`WindowPaintData::multiplySaturation`, `drawWindow`,
@@ -189,7 +197,7 @@ O efeito absorve as duas mudanças sem pin de versão:
 - EfeDursun125/kwin-saturation — efeito C++ `multiplySaturation` + GUI;
   confirmou a técnica do uniform embutido.
 - Garward/kwin-saturation-effect — shader GLSL próprio por grab; documenta a
-  imposibilidade do CTM no Wayland; 2.0 ≈ NV "1023".
+  impossibilidade do CTM no Wayland; 2.0 ≈ NV "1023".
 - KDE/kwin `src/effect/effectloader.cpp`, `src/scene/itemrenderer_opengl.cpp`,
   `src/plugins/colorblindnesscorrection/*` — arquitetura acima.
 - develop.kde.org/docs/plasma/kwin/api — scripting API (ShaderTrait etc.).

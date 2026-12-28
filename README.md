@@ -1,4 +1,4 @@
-[Português](README.pt.md) | **English**
+**English** | [Português](README.pt.md) | [简体中文](README.zh.md)
 
 # Way Vibrance
 
@@ -22,6 +22,8 @@ equivalent to driver vibrance.
   with its own vibrance + gains, applied **per window** (even unfocused) at
   zero extra GPU cost
 - Configurable global hotkey, monitor picker for "only primary monitor"
+- Interface in English, Brazilian Portuguese and Simplified Chinese, following
+  the system language (the CLI is English only)
 - CLI, persistent state (`kwinrc`), and a **userspace-only, no-network,
   no-daemon** footprint
 - Full guide, D-Bus API and every detail: **[docs/FEATURES.md](docs/FEATURES.md)**
@@ -129,7 +131,7 @@ installed as `wayvibrance`; existing configs, per-app profiles and hotkeys
 carry over untouched. Multi-distro build support (Arch/Fedora/Debian/Ubuntu,
 never updating your system), per-release **prebuilt packages** built and
 install-verified in container matrices (attached to releases automatically by
-CI), real primary-monitor output picking, and fully bilingual docs remain.
+CI), real primary-monitor output picking, and docs in English, Portuguese and Chinese remain.
 
 ## Development
 
@@ -137,7 +139,8 @@ The versioned tests (run via `ctest --test-dir build` and in CI) include:
 `glob_match_test` (fuzz of the glob matcher against the frozen v0.6.1
 reference and its step-budget ceilings), `config_roundtrip_test` (per-app
 profile (de)serialization round trip), `dbus_security_test` (fail-closed
-D-Bus owner verification), plus widget, theme, preset, switch and version
+D-Bus owner verification), `i18n_test` (language selection and complete
+catalogs), plus widget, theme, preset, switch and version
 tests.
 
 ```
@@ -148,7 +151,12 @@ scripts/dev.sh {load|unload|toggle|status}   # hot-load into the session
 scripts/package.sh [fedora|debian|ubuntu|arch]  # prebuilts → dist/
 ```
 
-Docs (all bilingual — EN default, PT via the switch on each page):
+Translations live in `tray/translations/*.ts`. After changing a `tr()` text,
+run `cmake --build build --target update_translations` and translate the new
+entries.
+
+Docs (English by default; Portuguese and Simplified Chinese via the switch on
+each page):
 [features & reference](docs/FEATURES.md) ·
 [roadmap](docs/ROADMAP.md) ·
 [RESEARCH.md](docs/RESEARCH.md) (the KWin API findings behind every design

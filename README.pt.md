@@ -1,4 +1,4 @@
-**Português** | [English](README.md)
+[English](README.md) | **Português** | [简体中文](README.zh.md)
 
 # Way Vibrance
 
@@ -22,6 +22,8 @@ visualmente equivalente à vibrância de driver.
   cada um com vibrância + ganhos próprios, aplicados **por janela** (mesmo
   sem foco) com custo extra de GPU zero
 - Hotkey global configurável, seletor de monitor para "só o monitor primário"
+- Interface em inglês, português do Brasil e chinês simplificado, conforme o
+  idioma do sistema (a CLI é só em inglês)
 - CLI, estado persistente (`kwinrc`) e pegada **só em espaço do usuário: sem
   daemon, sem telemetria** (a única requisição de rede é a verificação de
   atualizações que você dispara em Menu → Verificar atualizações)
@@ -84,7 +86,7 @@ Instalou via **pacote**? Use o gerenciador da sua distro:
 - **Bandeja/janela**: sliders de vibrância e canais RGB — cada porcentagem
   tem um pequeno botão circular **↺** que restaura só aquele slider ao padrão
   (100%) — presets (0/25/50/75/100/125/150/175/200%), editor de perfis por app, campo de
-  hotkey e chaves liga/desliga para *Enabled* e *Comportamento* com seletor
+  hotkey e chaves liga/desliga para *Ativado* e *Comportamento* com seletor
   de monitor. Cartões e chaves seguem o tema claro/escuro do sistema; o painel
   de perfis se explica quando está vazio; os sliders R/G/B têm cores de canal
   acessíveis e os presets formam um único controle segmentado. As chaves
@@ -133,13 +135,18 @@ existentes são preservados. Permanecem o suporte multi-distro de build
 (Arch/Fedora/Debian/Ubuntu, sem nunca atualizar o sistema), os **pacotes
 prebuilt** por release compilados e verificados por instalação em matrizes de
 contêineres (anexados automaticamente pela CI), a seleção real da saída do
-monitor primário e a documentação totalmente bilíngue.
+monitor primário e a documentação em inglês, português e
+chinês.
 
 ## Desenvolvimento
 
-O teste versionado do matcher (`tests/glob_match_test.cpp`, roda com
-`ctest --test-dir build -R glob_match` e no CI) verifica por fuzz o glob matcher
-contra a referência congelada da v0.6.1 e os tetos de orçamento de passos.
+Os testes versionados (rodam com `ctest --test-dir build` e no CI) incluem:
+`glob_match_test` (fuzz do glob matcher contra a referência congelada da
+v0.6.1 e os tetos de orçamento de passos), `config_roundtrip_test` (ida e
+volta da serialização dos perfis por app), `dbus_security_test` (verificação
+do dono no D-Bus, que recusa em caso de dúvida), `i18n_test` (escolha do
+idioma e catálogos completos), além dos testes de widgets, tema, presets,
+chaves e versão.
 
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -149,7 +156,12 @@ scripts/dev.sh {load|unload|toggle|status}   # hot-load na sessão
 scripts/package.sh [fedora|debian|ubuntu|arch]  # prebuilts → dist/
 ```
 
-Docs (todas bilíngues — EN é o padrão, PT no seletor de cada página):
+As traduções ficam em `tray/translations/*.ts`. Depois de mudar um texto em
+`tr()`, rode `cmake --build build --target update_translations` e traduza as
+entradas novas.
+
+Docs (inglês é o padrão; português e chinês simplificado no seletor de cada
+página):
 [recursos & referência](docs/FEATURES.pt.md) ·
 [roadmap](docs/ROADMAP.pt.md) ·
 [RESEARCH.pt.md](docs/RESEARCH.pt.md) (as descobertas da API do KWin por

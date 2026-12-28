@@ -1,4 +1,4 @@
-[English](RESEARCH.md) | [Português](RESEARCH.pt.md)
+[English](RESEARCH.md) | [Português](RESEARCH.pt.md) | [简体中文](RESEARCH.zh.md)
 
 # Feasibility research — KWin 6.8 / Wayland (2026-11-05)
 

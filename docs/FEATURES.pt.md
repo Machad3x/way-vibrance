@@ -1,4 +1,4 @@
-[English](FEATURES.md) | [Português](FEATURES.pt.md)
+[English](FEATURES.md) | [Português](FEATURES.pt.md) | [简体中文](FEATURES.zh.md)
 
 # Way Vibrance — Recursos & Referência
 
@@ -70,12 +70,12 @@ no segundo monitor mantêm o visual.
   sempre o padrão.
 - **Bandeja**: as consultas de estado são assíncronas com timeout limitado — um
   compositor ocupado ou travado não consegue congelar a UI; lista com nomes
-  amigáveis e selo `[+RGB …]`; *"De último
-  foco…"* pré-preenche o app_id da última janela usada — dois cliques para
+  amigáveis e selo `[+RGB …]`; *Da última
+  janela usada…* pré-preenche o app_id da última janela usada — dois cliques para
   cadastrar um jogo; duplo clique abre a janela de edição (sliders + presets
-  0/25/50/75/100/125/150/175/200% + Reset RGB); cada porcentagem tem um pequeno botão
+  0/25/50/75/100/125/150/175/200% + *Redefinir RGB*); cada porcentagem tem um pequeno botão
   circular **↺** que restaura só aquele slider ao padrão (100%) — vibrância
-  global, cada canal RGB e cada slider do editor de perfis; **Apply** comita
+  global, cada canal RGB e cada slider do editor de perfis; **Aplicar** grava
   ao vivo, **OK** fecha
   (confirmando pendências; perfil novo nunca aplicado é salvo em silêncio);
   o diálogo esconde o que o build do efeito em execução não suporta. A janela
@@ -85,8 +85,8 @@ no segundo monitor mantêm o visual.
   cores semânticas de canal (aproximadas do foreground até atingirem WCAG AA
   no cartão, então continuam legíveis em temas claros); os presets formam um
   controle segmentado com exatamente um segmento ativo enquanto o valor é um
-  preset; o *Clear* do campo de hotkey é uma ação compacta com ícone.
-  *Enabled* e cada opção de *Comportamento* são chaves liga/desliga desenhadas
+  preset; o *Limpar* do campo de hotkey é uma ação compacta com ícone.
+  *Ativado* e cada opção de *Comportamento* são chaves liga/desliga desenhadas
   com a mesma paleta: a linha inteira é a área de clique, Espaço e Enter
   alternam, o foco é um anel visível que não desloca o layout e uma chave
   desabilitada escurece sem esconder o botão. Não há animação, logo não há
@@ -123,18 +123,18 @@ no segundo monitor mantêm o visual.
 ## Hotkey & configurações de comportamento
 
 - **Hotkey global**: sem vínculo padrão (não brigamos com os atalhos do
-  Plasma). Clique no campo *Global hotkey* e digite a combinação — aplicada e
+  Plasma). Clique no campo *Atalho global* e digite a combinação — aplicada e
   persistida na hora (em `wayvibrancerc`, re-registrada no KGlobalAccel a
-  cada sessão), com detector de conflito e botão "Clear". Também editável em
-  *Configurações do Sistema → Atalhos de Teclado → Applications → Way
+  cada sessão), com detector de conflito e botão "Limpar". Também editável em
+  *Configurações do Sistema → Atalhos de Teclado → Aplicativos → Way
   Vibrance* (mudanças feitas lá são absorvidas). Requer o tray rodando —
-  ative "Start with Plasma".
+  ative *Iniciar com o Plasma*.
 - **Comportamento** (uma chave cada): *Abrir direto na bandeja ao iniciar*,
   *Iniciar com o Plasma* (autostart, exibido com ícone correto no KCM de
   Autostart), *Afetar apenas o monitor primário* — a correção vale só para a
-  **saída escolhida**: um dropdown *Primary monitor* fica sob a chave,
+  **saída escolhida**: um dropdown *Monitor primário* fica sob a chave,
   esmaecido e desabilitado enquanto a opção está desligada, para o cartão
-  nunca saltar (seleciona por nome de conector, ex.: `DP-1`; "Automatic" =
+  nunca saltar (seleciona por nome de conector, ex.: `DP-1`; "Automático" =
   primeira saída do KWin; a lista atualiza em hotplug).
 
 ## Menu, Sobre e verificação de atualizações

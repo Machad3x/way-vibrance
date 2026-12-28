@@ -1,4 +1,4 @@
-[English](FEATURES.md) | [Português](FEATURES.pt.md)
+[English](FEATURES.md) | [Português](FEATURES.pt.md) | [简体中文](FEATURES.zh.md)
 
 # Way Vibrance — Features & Reference
 
@@ -182,7 +182,7 @@ Profile serialization: `kind:pattern|vibrance[|r,g,b[|display-name]]`
 
 | File | Contents |
 |---|---|
-| `~/.config/kwinrc` | `[Effect-wayvibrance]`: `Vibrance`, `Enabled`, `PrimaryOnly`, `PrimaryOutput`, `RedGain/GainGreenGain/BlueGain`; child group `[WayVibranceAppRules]` with one percent-encoded entry per profile |
+| `~/.config/kwinrc` | `[Effect-wayvibrance]`: `Vibrance`, `Enabled`, `PrimaryOnly`, `PrimaryOutput`, `RedGain/GreenGain/BlueGain`; child group `[WayVibranceAppRules]` with one percent-encoded entry per profile |
 | `~/.config/wayvibrancerc` | hotkey (`[Shortcuts] GlobalToggleShortcut`) and `[General] StartHidden` |
 | `~/.config/autostart/org.kde.wayvibrance-tray.desktop` | autostart toggle |
 
