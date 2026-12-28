@@ -101,6 +101,47 @@ int main(int argc, char **argv)
               && profiles->item(1)->data(ProfileDelegate::PercentRole).toInt() == 150,
           "a row shows the profile's own values");
     check(nav->item(1)->data(NavDelegate::CountRole).toInt() == 2, "the sidebar counts profiles");
+    // Trash can: asks for that row, without opening the editor or selecting.
+    Q_EMIT idle.availableChanged(true);
+    window.show();
+    app.processEvents();
+    const auto clickAt = [&](const QPoint &pos) {
+        QWidget *view = profiles->viewport();
+        for (QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, pos, view->mapToGlobal(pos), Qt::LeftButton,
+                              type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+                              Qt::NoModifier);
+            QApplication::sendEvent(view, &event);
+        }
+    };
+    const auto questions = [&window] {
+        QList<QMessageBox *> open;
+        for (QMessageBox *box : window.findChildren<QMessageBox *>()) {
+            if (box->isVisible()) {
+                open.append(box);
+            }
+        }
+        return open;
+    };
+    for (Qt::LayoutDirection direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        window.setLayoutDirection(direction);
+        app.processEvents();
+        profiles->setCurrentRow(0);
+        clickAt(ProfileDelegate::trashRect(direction, profiles->visualItemRect(profiles->item(1))).center());
+        const QList<QMessageBox *> open = questions();
+        check(open.size() == 1 && open.first()->text().contains(QLatin1String("Ring")),
+              "trash can asks about its own row");
+        check(profiles->currentRow() == 0, "trash can does not select the row");
+        for (QMessageBox *box : open) {
+            box->reject();
+        }
+    }
+    window.setLayoutDirection(Qt::LeftToRight);
+    check(questions().isEmpty(), "cancel closes the question");
+    check(profiles->count() == 2, "cancel keeps the profile");
+    window.hide();
+    Q_EMIT idle.availableChanged(false);
+
     Q_EMIT idle.profilesSupportChanged(false);
     check(pages->currentIndex() == 0, "losing profile support leaves its page");
 

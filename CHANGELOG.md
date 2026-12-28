@@ -24,7 +24,10 @@ All notable changes to Way Vibrance are documented here. Format based on
 - Percentages can be typed. The color balance sliders fill from their neutral
   middle, and reset buttons only show when there is something to reset.
 - Profiles show the app's icon and open with a single click; *Remove* moved
-  into the editor (or press Delete in the list).
+  into the editor.
+- Each profile in the list has a red trash can that removes it after asking
+  (so does the Delete key), and a white mark on its vibrance bar at the exact
+  percentage.
 - The hotkey hint is no longer cut off.
 
 ## [0.6.8] - 2026-12-28
