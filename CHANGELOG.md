@@ -11,6 +11,10 @@ All notable changes to Way Vibrance are documented here. Format based on
   system language or the new *Language* option in *Settings*. Building now needs the Qt Linguist tools (`qt6-tools` on
   Arch, `qt6-tools-dev` + `qt6-l10n-tools` on Debian/Ubuntu,
   `qt6-qttools-devel` on Fedora).
+- Profiles can be paused: a switch on each row (or Space) stops using a profile
+  without removing it. `wayvibrance app pause|resume <pattern>` does the same.
+  Existing profiles stay active. The switches only appear once KWin runs the
+  new effect, which takes logging out and back in after the update.
 - Documentation in Simplified Chinese; the Portuguese docs caught up with the
   English ones.
 

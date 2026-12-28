@@ -71,6 +71,7 @@
 
 #include <cmath>
 #include <functional>
+#include <utility>
 
 #include <KAboutData>
 #include <KConfigGroup>
@@ -374,7 +375,7 @@ public:
         };
         static const char *const kQueries[] = {
             "vibrance", "enabled", "primaryOnly", "primaryOutputName",
-            "redGain", "greenGain", "blueGain", "appRules",
+            "redGain", "greenGain", "blueGain", "appRules", "pausedAppRules",
         };
         for (const char *query : kQueries) {
             issue(QLatin1String(query));
@@ -423,6 +424,15 @@ public:
     {
         if (m_attached) {
             send(QStringLiteral("removeAppRule"), {prefixedPattern});
+            QTimer::singleShot(120, this, &VibranceController::refreshState);
+        }
+    }
+
+    /** Keeps a profile in the list without applying it (or applies it again). */
+    void requestSetAppRulePaused(const QString &prefixedPattern, bool paused)
+    {
+        if (m_attached && m_pauseSupported) {
+            send(QStringLiteral("setAppRulePaused"), {prefixedPattern, paused});
             QTimer::singleShot(120, this, &VibranceController::refreshState);
         }
     }
@@ -552,6 +562,9 @@ Q_SIGNALS:
     void primaryOutputStateFromEffect(bool supported, const QString &name);
     void screenListFromEffect(const QString &name, const QStringList &entries);
     void appRulesFromEffect(const QStringList &rules);
+    /** Prefixed patterns of the paused profiles; @p supported is false on
+     *  effect builds from before profiles could be paused. */
+    void pausedRulesFromEffect(bool supported, const QStringList &prefixedPatterns);
     /** False while talking to an effect build that has no per-app profiles. */
     void profilesSupportChanged(bool supported);
 
@@ -600,6 +613,9 @@ private Q_SLOTS:
             }
         } else if (member == QLatin1String("appRulesChanged") && args.size() == 1) {
             onAppRulesChanged(sanitizeRuleList(args.at(0).toStringList()));
+        } else if (member == QLatin1String("pausedAppRulesChanged") && args.size() == 1) {
+            m_pauseSupported = true;
+            Q_EMIT pausedRulesFromEffect(true, sanitizeRuleList(args.at(0).toStringList()));
         }
     }
 
@@ -705,6 +721,14 @@ private Q_SLOTS:
             } else {
                 m_profilesFull = false;
             }
+        } else if (kind == QLatin1String("pausedAppRules")) {
+            // Until KWin restarts after an update, the effect in use may be
+            // older than this app: it answers UnknownMethod and the switches
+            // stay hidden.
+            m_pauseSupported = !isError;
+            Q_EMIT pausedRulesFromEffect(m_pauseSupported,
+                                         isError ? QStringList()
+                                                 : sanitizeRuleList(args.value(0).toStringList()));
         } else if (kind == QLatin1String("__introspect")) {
             m_profilesFull = !isError && reply.arguments().value(0).toString()
                                           .contains(QLatin1String("setAppRuleFull"));
@@ -846,6 +870,7 @@ private:
         // on an older effect, and a stale "full" flag would make us send
         // setAppRuleFull to an interface that only knows setAppRule.
         m_profilesFull = false;
+        m_pauseSupported = false;
         Q_EMIT availableChanged(false);
     }
 
@@ -884,6 +909,7 @@ private:
     bool m_externalsTrusted = false;
     bool m_profilesSupported = false;
     bool m_profilesFull = false;
+    bool m_pauseSupported = false;
     bool m_primaryOutputSupported = false;
     QDBusServiceWatcher m_watcher;
 };
@@ -1218,6 +1244,9 @@ public:
     static constexpr int NameRole = Qt::UserRole + 1;
     static constexpr int DetailRole = Qt::UserRole + 2;
     static constexpr int PercentRole = Qt::UserRole + 3;
+    static constexpr int PausedRole = Qt::UserRole + 4;
+    static constexpr int PatternRole = Qt::UserRole + 5;
+    static constexpr int SpokenRole = Qt::UserRole + 6; ///< item text without its paused note
 
     /// Clickable area of the trash can inside the row rectangle @p row.
     static QRect trashRect(Qt::LayoutDirection direction, const QRect &row)
@@ -1227,8 +1256,20 @@ public:
                                         row.top() + (row.height() - kTrash) / 2, kTrash, kTrash));
     }
 
+    /// Clickable area of the on/off switch inside the row rectangle @p row.
+    static QRect switchRect(Qt::LayoutDirection direction, const QRect &row)
+    {
+        const int x = row.width() - kTrashEnd - kTrash - 8 - 6 - 14 - kSwitch;
+        return QStyle::visualRect(direction, row,
+                                  QRect(row.left() + x, row.top() + (row.height() - kTrash) / 2,
+                                        kSwitch, kTrash));
+    }
+
     /// Row whose trash can is under the pointer, or -1.
     int hotTrashRow = -1;
+
+    /// Whether the running effect can pause profiles.
+    bool showSwitch = false;
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override
     {
@@ -1248,7 +1289,11 @@ public:
 
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
-        painter->setOpacity(option.state & QStyle::State_Enabled ? 1.0 : 0.5);
+        const bool paused = showSwitch && index.data(PausedRole).toBool();
+        // The controls of a paused row stay clear; what it would apply fades.
+        const qreal controlOpacity = option.state & QStyle::State_Enabled ? 1.0 : 0.5;
+        const qreal valueOpacity = paused ? controlOpacity * 0.45 : controlOpacity;
+        painter->setOpacity(controlOpacity);
         QColor surface = colors.card;
         const bool selected = option.state & QStyle::State_Selected;
         if (selected || (option.state & QStyle::State_MouseOver)) {
@@ -1262,11 +1307,13 @@ public:
                               colors.border);
         }
 
+        painter->setOpacity(valueOpacity);
         index.data(Qt::DecorationRole).value<QIcon>().paint(
             painter, place(kMargin, kIcon, row.top() + (row.height() - kIcon) / 2, kIcon));
+        painter->setOpacity(controlOpacity);
 
-        // Trailing columns, from the far end: trash can, chevron, value,
-        // gauge.
+        // Trailing columns, from the far end: trash can, chevron, switch,
+        // value, gauge.
         const int valueWidth = option.fontMetrics.horizontalAdvance(QStringLiteral("200%")) + 4;
         const QRect trash = trashRect(option.direction, row);
         const bool hot = hotTrashRow == index.row() && (option.state & QStyle::State_Enabled);
@@ -1278,7 +1325,7 @@ public:
         paintTrash(painter, trash, wvstyle::readableOn(surface, colors.channel[0], colors.text));
 
         const int chevronX = row.width() - kTrashEnd - kTrash - 8 - 6;
-        const int valueX = chevronX - 12 - valueWidth;
+        const int valueX = chevronX - 12 - valueWidth - (showSwitch ? kSwitch + 16 : 0);
         const int gaugeX = valueX - 12 - kGauge;
         const QRectF chevron = place(chevronX, 5, row.center().y() - 4, 10);
         const qreal tip = rtl ? chevron.left() : chevron.right();
@@ -1289,6 +1336,14 @@ public:
                                          QPointF(tip, chevron.center().y()),
                                          QPointF(base, chevron.bottom())}));
 
+        if (showSwitch) {
+            QRectF track(QPointF(0, 0), wvswitch::Switch::trackSize());
+            track.moveCenter(QRectF(switchRect(option.direction, row)).center());
+            wvswitch::Switch::paintTrack(*painter, track, option.palette, QPalette::Active, surface,
+                                         !paused, rtl);
+        }
+
+        painter->setOpacity(valueOpacity);
         const int percent = index.data(PercentRole).toInt();
         const Qt::Alignment leading = Qt::AlignVCenter | Qt::AlignAbsolute
             | (rtl ? Qt::AlignRight : Qt::AlignLeft);
@@ -1353,6 +1408,7 @@ private:
     }
 
     static constexpr int kTrash = 28;
+    static constexpr int kSwitch = wvswitch::Switch::trackSize().width();
     static constexpr int kTrashEnd = 8;
     static constexpr int kMargin = 14;
     static constexpr int kIcon = 32;
@@ -1699,8 +1755,9 @@ public:
         // button emits it directly, and OK emits it after asking, when
         // something was edited without applying. Renaming a pattern means
         // remove-old + set-new (the pattern is the rule's identity).
-        auto pushDialog = [controller](const ProfileDialog &dialog, const QString &originalPattern) {
+        auto pushDialog = [controller, this](const ProfileDialog &dialog, const QString &originalPattern) {
             const QString pattern = dialog.prefixedPattern();
+            const bool paused = m_pausedProfiles.contains(originalPattern, Qt::CaseInsensitive);
             if (!originalPattern.isEmpty() && pattern.compare(originalPattern, Qt::CaseInsensitive) != 0) {
                 controller->requestRemoveAppRule(originalPattern);
             }
@@ -1708,6 +1765,9 @@ public:
                                               dialog.ruleRed(), dialog.ruleGreen(), dialog.ruleBlue());
             if (dialog.hasGainsUi()) {
                 controller->requestSetAppRuleName(pattern, dialog.ruleName());
+            }
+            if (paused) { // a new pattern is a new rule, which starts active
+                controller->requestSetAppRulePaused(pattern, true);
             }
         };
 
@@ -1771,6 +1831,12 @@ public:
                 [this](QListWidgetItem *item) { m_openProfile(item); });
         connect(controller, &VibranceController::appRulesFromEffect, this, [this](const QStringList &entries) {
             rebuildProfileList(entries);
+        });
+        connect(controller, &VibranceController::pausedRulesFromEffect, this,
+                [this](bool supported, const QStringList &patterns) {
+            m_profileDelegate->showSwitch = supported;
+            m_pausedProfiles = patterns;
+            updatePausedRows();
         });
         // Profiles only exist on the newer effect build; an older one answers
         // UnknownMethod and we hide the page instead of faking success.
@@ -2048,12 +2114,16 @@ protected:
                 m_openProfile(m_profileList->currentItem());
                 return true;
             }
+            if (key == Qt::Key_Space && m_profileDelegate->showSwitch && m_profileList->currentItem()) {
+                toggleProfilePaused(m_profileList->currentItem());
+                return true;
+            }
             if (key == Qt::Key_Delete) {
                 confirmRemoveProfile(m_profileList->currentItem());
                 return true;
             }
         }
-        if (m_profileList && watched == m_profileList->viewport() && trashEvent(event)) {
+        if (m_profileList && watched == m_profileList->viewport() && rowControlEvent(event)) {
             return true;
         }
         return QMainWindow::eventFilter(watched, event);
@@ -2184,31 +2254,47 @@ private:
         setEffectControlsEnabled(available);
     }
 
-    /**
-     * Mouse handling of the trash cans, ahead of the list: a press on one
-     * must neither select the row nor open the editor.
-     */
-    bool trashEvent(QEvent *event)
+    /** Parts of a profile row that act on their own instead of opening it. */
+    enum class RowControl { None, Trash, Switch };
+
+    /** The control at @p pos, and its row in @p item (null without one). */
+    RowControl rowControlAt(const QPoint &pos, QListWidgetItem *&item) const
     {
-        const auto trashItemAt = [this](const QPoint &pos) -> QListWidgetItem * {
-            QListWidgetItem *item = m_profileList->isEnabled() ? m_profileList->itemAt(pos) : nullptr;
-            return item && ProfileDelegate::trashRect(m_profileList->layoutDirection(),
-                                                      m_profileList->visualItemRect(item))
-                               .contains(pos)
-                ? item
-                : nullptr;
-        };
+        item = m_profileList->isEnabled() ? m_profileList->itemAt(pos) : nullptr;
+        if (item) {
+            const Qt::LayoutDirection direction = m_profileList->layoutDirection();
+            const QRect row = m_profileList->visualItemRect(item);
+            if (ProfileDelegate::trashRect(direction, row).contains(pos)) {
+                return RowControl::Trash;
+            }
+            if (m_profileDelegate->showSwitch
+                && ProfileDelegate::switchRect(direction, row).contains(pos)) {
+                return RowControl::Switch;
+            }
+        }
+        item = nullptr;
+        return RowControl::None;
+    }
+
+    /**
+     * Mouse handling of the trash cans and switches, ahead of the list: a
+     * press on one must neither select the row nor open the editor.
+     */
+    bool rowControlEvent(QEvent *event)
+    {
         const auto setHot = [this](int row) {
             if (m_profileDelegate->hotTrashRow != row) {
                 m_profileDelegate->hotTrashRow = row;
                 m_profileList->viewport()->update();
             }
         };
+        QListWidgetItem *item = nullptr;
 
         switch (event->type()) {
         case QEvent::MouseMove: {
-            const QListWidgetItem *item = trashItemAt(static_cast<QMouseEvent *>(event)->position().toPoint());
-            setHot(item ? m_profileList->row(item) : -1);
+            const RowControl control =
+                rowControlAt(static_cast<QMouseEvent *>(event)->position().toPoint(), item);
+            setHot(control == RowControl::Trash ? m_profileList->row(item) : -1);
             return false;
         }
         case QEvent::Leave:
@@ -2217,29 +2303,38 @@ private:
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonDblClick: {
             auto *mouse = static_cast<QMouseEvent *>(event);
-            const QListWidgetItem *item =
-                mouse->button() == Qt::LeftButton ? trashItemAt(mouse->position().toPoint()) : nullptr;
-            m_pressedTrashRow = item ? m_profileList->row(item) : -1;
-            return item != nullptr;
+            m_pressedControl = mouse->button() == Qt::LeftButton
+                ? rowControlAt(mouse->position().toPoint(), item)
+                : RowControl::None;
+            m_pressedRow = item ? m_profileList->row(item) : -1;
+            return m_pressedControl != RowControl::None;
         }
         case QEvent::MouseButtonRelease: {
-            if (m_pressedTrashRow < 0) {
+            if (m_pressedControl == RowControl::None) {
                 return false;
             }
-            QListWidgetItem *item = trashItemAt(static_cast<QMouseEvent *>(event)->position().toPoint());
-            const bool same = item && m_profileList->row(item) == m_pressedTrashRow;
-            m_pressedTrashRow = -1;
-            if (same) {
-                confirmRemoveProfile(item);
+            const RowControl pressed = std::exchange(m_pressedControl, RowControl::None);
+            const RowControl released =
+                rowControlAt(static_cast<QMouseEvent *>(event)->position().toPoint(), item);
+            if (released == pressed && m_profileList->row(item) == m_pressedRow) {
+                if (pressed == RowControl::Trash) {
+                    confirmRemoveProfile(item);
+                } else {
+                    toggleProfilePaused(item);
+                }
             }
             return true;
         }
         case QEvent::ToolTip: {
             auto *help = static_cast<QHelpEvent *>(event);
-            if (!trashItemAt(help->pos())) {
+            const RowControl control = rowControlAt(help->pos(), item);
+            if (control == RowControl::None) {
                 return false;
             }
-            QToolTip::showText(help->globalPos(), tr("Remove profile"), m_profileList->viewport());
+            const QString text = control == RowControl::Trash ? tr("Remove profile")
+                : item->data(ProfileDelegate::PausedRole).toBool() ? tr("Resume profile")
+                                                                   : tr("Pause profile");
+            QToolTip::showText(help->globalPos(), text, m_profileList->viewport());
             return true;
         }
         default:
@@ -2267,6 +2362,31 @@ private:
                 [this, pattern] { m_controller->requestRemoveAppRule(pattern); });
         box->setDefaultButton(QMessageBox::Cancel);
         box->open();
+    }
+
+    void toggleProfilePaused(const QListWidgetItem *item)
+    {
+        m_controller->requestSetAppRulePaused(item->data(ProfileDelegate::PatternRole).toString(),
+                                              !item->data(ProfileDelegate::PausedRole).toBool());
+    }
+
+    /** Applies m_pausedProfiles to the rows; it arrives apart from them. */
+    void updatePausedRows()
+    {
+        const bool supported = m_profileDelegate->showSwitch;
+        for (int row = 0; row < m_profileList->count(); ++row) {
+            QListWidgetItem *item = m_profileList->item(row);
+            const bool paused = supported
+                && m_pausedProfiles.contains(item->data(ProfileDelegate::PatternRole).toString(),
+                                             Qt::CaseInsensitive);
+            const QString spoken = item->data(ProfileDelegate::SpokenRole).toString();
+            item->setData(ProfileDelegate::PausedRole, paused);
+            item->setText(paused ? tr("%1, paused").arg(spoken) : spoken);
+            item->setToolTip(supported
+                                 ? tr("Click to edit. Press Space to pause or resume, Delete to remove.")
+                                 : tr("Click to edit. Press Delete to remove."));
+        }
+        m_profileList->viewport()->update();
     }
 
     void updateProfileEmptyState()
@@ -2356,6 +2476,8 @@ private:
                 QStringLiteral("%1, %2%, %3").arg(name, QString::number(values.vibrancePercent), detail),
                 m_profileList);
             item->setIcon(profileIcon(values.prefixedPattern));
+            item->setData(ProfileDelegate::PatternRole, values.prefixedPattern);
+            item->setData(ProfileDelegate::SpokenRole, item->text());
             item->setData(ProfileDelegate::NameRole, name);
             item->setData(ProfileDelegate::DetailRole, detail);
             item->setData(ProfileDelegate::PercentRole, values.vibrancePercent);
@@ -2363,8 +2485,8 @@ private:
             // entries are skipped above, so indexing m_profileEntries by row
             // would shift every later profile once one is rejected.
             item->setData(Qt::UserRole, entry);
-            item->setToolTip(tr("Click to edit. Press Delete to remove."));
         }
+        updatePausedRows();
         if (previousRow >= 0 && previousRow < m_profileList->count()) {
             m_profileList->setCurrentRow(previousRow);
         }
@@ -2388,8 +2510,10 @@ private:
     QStackedWidget *m_profileStack = nullptr;
     QListWidget *m_profileList = nullptr;
     ProfileDelegate *m_profileDelegate = nullptr;
-    int m_pressedTrashRow = -1;
+    RowControl m_pressedControl = RowControl::None;
+    int m_pressedRow = -1;
     QStringList m_profileEntries;
+    QStringList m_pausedProfiles; // prefixed patterns
 
 public:
     /** Loaded in KWin and switched on: the screen shows the chosen values. */

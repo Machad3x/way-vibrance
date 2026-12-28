@@ -138,6 +138,32 @@ int main(int argc, char **argv)
     }
     window.setLayoutDirection(Qt::LeftToRight);
     check(questions().isEmpty(), "cancel closes the question");
+
+    // Pausing: only offered when the effect can do it, shown on the row.
+    const auto pausedAt = [&](int row) {
+        return profiles->item(row)->data(ProfileDelegate::PausedRole).toBool();
+    };
+    const auto switchCenter = [&](int row) {
+        return ProfileDelegate::switchRect(Qt::LeftToRight, profiles->visualItemRect(profiles->item(row)))
+            .center();
+    };
+    auto *delegate = static_cast<ProfileDelegate *>(profiles->itemDelegate());
+    Q_EMIT idle.pausedRulesFromEffect(false, {});
+    check(!delegate->showSwitch, "an older effect gets no switches");
+    Q_EMIT idle.pausedRulesFromEffect(true, {QStringLiteral("title:*ring*")});
+    check(delegate->showSwitch && !pausedAt(0) && pausedAt(1), "the paused profile is marked");
+    check(profiles->item(1)->text() != profiles->item(1)->data(ProfileDelegate::SpokenRole).toString(),
+          "a screen reader hears that it is paused");
+    Q_EMIT idle.appRulesFromEffect({QStringLiteral("title:*Ring*|1.2"), QStringLiteral("app:firefox|0.9")});
+    check(pausedAt(0) && !pausedAt(1), "the mark follows its profile, not its row");
+    app.processEvents();
+    profiles->setCurrentRow(0);
+    clickAt(switchCenter(1));
+    check(profiles->currentRow() == 0 && questions().isEmpty()
+              && !QApplication::activeModalWidget(),
+          "the switch neither selects, edits nor removes the profile");
+    Q_EMIT idle.pausedRulesFromEffect(true, {});
+    check(!pausedAt(0) && !pausedAt(1), "resuming clears the mark");
     check(profiles->count() == 2, "cancel keeps the profile");
     window.hide();
     Q_EMIT idle.availableChanged(false);
