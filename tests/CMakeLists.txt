@@ -115,6 +115,8 @@ target_include_directories(tray_logic_test PRIVATE
     ${CMAKE_SOURCE_DIR}/tray
     ${CMAKE_SOURCE_DIR}
 )
+qt_add_resources(tray_logic_test "icons" PREFIX / BASE ${CMAKE_SOURCE_DIR}/tray
+    FILES ${CMAKE_SOURCE_DIR}/tray/icons/wayvibrance.svg)
 add_test(NAME tray_logic_test COMMAND tray_logic_test)
 set_tests_properties(tray_logic_test PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

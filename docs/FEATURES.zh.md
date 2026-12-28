@@ -39,7 +39,7 @@
   - `title:` 匹配**窗口标题** —— 例如 `title:*Elden Ring*`（当 app_id 过于通用时很有用，例如 Proton 启动器）。
 - **数值**：鲜艳度（0–200%）和可选的 R/G/B 分通道增益（0–200%）—— 匹配的窗口会覆盖全局数值。
 - **显示名称**：仅用于列表显示的标签（`org.kde.dolphin` 自动显示为 “Dolphin”；也可以用您自己的文字覆盖）。匹配始终使用模式。
-- **托盘**：状态读取是异步的，并带有超时上限 —— 繁忙或卡死的混成器无法冻结托盘界面。*应用配置*页面会列出每个配置的应用图标、名称、模式（如设有 RGB 增益也会显示）及其鲜艳度，颜色条上的白色标记指示确切数值。*从上次使用的窗口添加*会自动填入该窗口的应用 ID（点击两下即可登记一个游戏）；单击或按回车键可打开编辑器，每行的红色垃圾桶图标（或对所选配置按 Delete 键）会在确认后移除该配置。编辑器与*全局色彩*使用相同的卡片：**应用**会立即生效，**确定**会关闭窗口（如有未应用的更改则会询问；从未应用过的新配置会直接保存），**移除配置**会删除已有的配置。编辑器会隐藏当前运行的特效版本所不支持的功能。
+- **托盘**：状态读取是异步的，并带有超时上限 —— 繁忙或卡死的混成器无法冻结托盘界面。*应用配置*页面会列出每个配置的应用图标、名称、模式（如设有 RGB 增益也会显示）及其鲜艳度，颜色条上的白色标记指示确切数值。*从上次使用的窗口添加*会自动填入该窗口的应用 ID（点击两下即可登记一个游戏）；单击或按回车键可打开编辑器，每行的红色垃圾桶图标（或对所选配置按 Delete 键）会在确认后移除该配置。每行的开关（或空格键）可暂停该配置：数值会保留，但在恢复之前，其窗口会使用下一个匹配的配置或全局数值。编辑器与*全局色彩*使用相同的卡片：**应用**会立即生效，**确定**会关闭窗口（如有未应用的更改则会询问；从未应用过的新配置会直接保存），**移除配置**会删除已有的配置。编辑器会隐藏当前运行的特效版本所不支持的功能。
 - **滑块**：鲜艳度轨道按顺序呈现光谱（从红到紫），并从 0% 处的灰色逐渐变得鲜艳，滑钮之后的部分会变暗。可以拖动滑块、点击刻度（0/50/100/150/200%）、输入百分比，或使用方向键（1%）和 Page Up/Down（25%）。*色彩平衡*滑块从中性的中点（100%）开始填充，因此未调整的通道不显示填充。每个数值都有一个小圆形 **↺** 按钮，当数值不为 100% 时出现，只恢复该项数值；*重置*会恢复全部三个通道。
 - **外观**：卡片、侧边栏和控件的颜色取自当前的 `QPalette`，因此会跟随浅色/深色方案以及实时切换。通道颜色会向前景色靠拢，直到在卡片上达到 WCAG AA 对比度。*启用*和每个*行为*选项都是开关：整行都可点击，空格键和回车键可切换，焦点以可见的边框显示且不会移动布局，禁用的开关会变暗但不会隐藏滑钮。没有动画，因此既没有重绘循环，也没有需要抑制的动态效果。
 - **持久化**：`kwinrc` 中的 `[Effect-wayvibrance][WayVibranceAppRules]`。
@@ -71,7 +71,7 @@ wayvibrance                     # 当前鲜艳度
 wayvibrance 1.25                # 设置鲜艳度（另有：on/off/toggle/load）
 wayvibrance rgb 1.2 1 0.9       # 通道增益（rgb reset、getrgb）
 wayvibrance primary on|off|get|outputs|output <名称>|output-get
-wayvibrance app list|set|del|name|reset|focused
+wayvibrance app list|set|del|pause|resume|name|reset|focused
 ```
 
 ## D-Bus API
@@ -85,7 +85,7 @@ wayvibrance app list|set|del|name|reset|focused
 | `redGain`/`greenGain`/`blueGain` / `setRGBGains(r,g,b)` | `rgbGainsChanged(r,g,b)` |
 | `primaryOnly` / `setPrimaryOnly(b)` | `primaryOnlyChanged(b)` |
 | `primaryOutputName` / `setPrimaryOutputName(name)` / `screenList()` | `primaryOutputNameChanged(name)` |
-| `appRules` / `setAppRule(pat,v)` / `setAppRuleFull(pat,v,r,g,b)` / `setAppRuleName(pat,name)` / `removeAppRule(pat)` / `clearAppRules` / `lastFocusedAppId()` | `appRulesChanged(rules)` |
+| `appRules` / `setAppRule(pat,v)` / `setAppRuleFull(pat,v,r,g,b)` / `setAppRuleName(pat,name)` / `removeAppRule(pat)` / `clearAppRules` / `pausedAppRules` / `setAppRulePaused(pat,b)` / `lastFocusedAppId()` | `appRulesChanged(rules)` / `pausedAppRulesChanged(pats)` |
 
 配置的序列化格式：`kind:模式|鲜艳度[|r,g,b[|显示名称]]`（`kind` ∈ `app`,`title`；模式和名称绝不包含 `|`）。
 
@@ -93,7 +93,7 @@ wayvibrance app list|set|del|name|reset|focused
 
 | 文件 | 内容 |
 |---|---|
-| `~/.config/kwinrc` | `[Effect-wayvibrance]`：`Vibrance`、`Enabled`、`PrimaryOnly`、`PrimaryOutput`、`RedGain/GreenGain/BlueGain`；子组 `[WayVibranceAppRules]`，每个配置对应一个百分号编码的条目 |
+| `~/.config/kwinrc` | `[Effect-wayvibrance]`：`Vibrance`、`Enabled`、`PrimaryOnly`、`PrimaryOutput`、`RedGain/GreenGain/BlueGain`；子组 `[WayVibranceAppRules]`，每个配置对应一个百分号编码的条目；`WayVibranceAppRuleOrder` 和 `WayVibranceAppRulesPaused` 记录配置的顺序以及已暂停的配置 |
 | `~/.config/wayvibrancerc` | 快捷键（`[Shortcuts] GlobalToggleShortcut`）和 `[General] StartHidden`、`Language` |
 | `~/.config/autostart/org.kde.wayvibrance-tray.desktop` | 自动启动开关 |
 

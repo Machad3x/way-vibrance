@@ -36,6 +36,7 @@
 #include <QPainter>
 #include <QPalette>
 #include <QPen>
+#include <QSize>
 #include <QString>
 #include <QWidget>
 
@@ -126,6 +127,33 @@ public:
         return best;
     }
 
+    /// Size of the painted track, for views that draw a switch themselves.
+    static constexpr QSize trackSize() { return QSize(kTrackWidth, kTrackHeight); }
+
+    /// Paints track and knob alone; the profile list uses it in its rows.
+    static void paintTrack(QPainter &painter, const QRectF &track, const QPalette &palette,
+                           QPalette::ColorGroup group, const QColor &card, bool checked, bool rtl,
+                           bool down = false)
+    {
+        // Outline first: it keeps the component boundary visible even in
+        // light schemes where Mid/Highlight are close to the card surface.
+        painter.setPen(QPen(outlineColor(palette, group, card), 1.0));
+        painter.setBrush(palette.color(group, checked ? QPalette::Highlight : QPalette::Mid));
+        painter.drawRoundedRect(track, kTrackHeight / 2.0, kTrackHeight / 2.0);
+
+        // Knob: foreground colour when off, highlighted-text when on. The
+        // position (leading vs trailing) carries the state as well, so the
+        // switch stays legible even if a scheme has a low knob/track ratio.
+        const qreal radius = kKnob / 2.0 - (down ? 1.0 : 0.0);
+        const bool knobTrailing = checked != rtl;
+        const QPointF knobCenter(knobTrailing ? track.right() - kKnobInset - kKnob / 2.0
+                                              : track.left() + kKnobInset + kKnob / 2.0,
+                                 track.center().y());
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(knobColor(palette, checked, group));
+        painter.drawEllipse(knobCenter, radius, radius);
+    }
+
 protected:
     void paintEvent(QPaintEvent *) override
     {
@@ -148,28 +176,12 @@ protected:
                            (height() - kTrackHeight) / 2.0,
                            kTrackWidth, kTrackHeight);
 
-        // Outline first: it keeps the component boundary visible even in
-        // light schemes where Mid/Highlight are close to the card surface.
         // A disabled switch dims the track and the knob together, but the
         // knob keeps the active foreground colour: Disabled WindowText and
         // Mid often coincide, which would erase the knob and therefore the
         // on/off position.
         painter.setOpacity(isEnabled() ? 1.0 : 0.6);
-        painter.setPen(QPen(outlineColor(pal, group, card), 1.0));
-        painter.setBrush(pal.color(group, checked ? QPalette::Highlight : QPalette::Mid));
-        painter.drawRoundedRect(track, kTrackHeight / 2.0, kTrackHeight / 2.0);
-
-        // Knob: foreground colour when off, highlighted-text when on. The
-        // position (leading vs trailing) carries the state as well, so the
-        // switch stays legible even if a scheme has a low knob/track ratio.
-        const qreal radius = kKnob / 2.0 - (isDown() ? 1.0 : 0.0);
-        const bool knobTrailing = checked != rtl;
-        const QPointF knobCenter(knobTrailing ? track.right() - kKnobInset - kKnob / 2.0
-                                              : track.left() + kKnobInset + kKnob / 2.0,
-                                 track.center().y());
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(knobColor(pal, checked, group));
-        painter.drawEllipse(knobCenter, radius, radius);
+        paintTrack(painter, track, pal, group, card, checked, rtl, isDown());
         painter.setOpacity(1.0);
 
         // Focus is a row-level ring: it is drawn inside the widget so the

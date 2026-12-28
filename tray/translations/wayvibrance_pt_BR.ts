@@ -282,6 +282,22 @@
         <translation>Clique para editar. Pressione Delete para remover.</translation>
     </message>
     <message>
+        <source>Resume profile</source>
+        <translation>Retomar perfil</translation>
+    </message>
+    <message>
+        <source>Pause profile</source>
+        <translation>Pausar perfil</translation>
+    </message>
+    <message>
+        <source>%1, paused</source>
+        <translation>%1, pausado</translation>
+    </message>
+    <message>
+        <source>Click to edit. Press Space to pause or resume, Delete to remove.</source>
+        <translation>Clique para editar. Pressione Espaço para pausar ou retomar, Delete para remover.</translation>
+    </message>
+    <message>
         <source>System-wide vibrance and per-channel RGB control for KDE Plasma on Wayland.&lt;br&gt;&lt;br&gt;A KWin effect plus a tray controller, talking to each other over D-Bus for flicker-free live adjustments.&lt;br&gt;&lt;br&gt;&lt;a href=&quot;https://github.com/Machad3x/way-vibrance&quot;&gt;github.com/Machad3x/way-vibrance&lt;/a&gt;</source>
         <translation>Controle de vibrância e de ganhos RGB por canal em todo o sistema, para o KDE Plasma no Wayland.&lt;br&gt;&lt;br&gt;Um efeito do KWin e um controlador na bandeja, que conversam por D-Bus para ajustes ao vivo sem cintilação.&lt;br&gt;&lt;br&gt;&lt;a href=&quot;https://github.com/Machad3x/way-vibrance&quot;&gt;github.com/Machad3x/way-vibrance&lt;/a&gt;</translation>
     </message>

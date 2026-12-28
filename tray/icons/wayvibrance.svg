@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 machadex -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Way Vibrance</title>
+  <!-- The three color balance sliders; their knobs draw a V. -->
+  <rect x="4" y="5" width="16" height="54" rx="8" fill="#ed4c4c"/>
+  <rect x="24" y="5" width="16" height="54" rx="8" fill="#35c257"/>
+  <rect x="44" y="5" width="16" height="54" rx="8" fill="#4a82f5"/>
+  <circle cx="12" cy="15" r="5.5" fill="#fff"/>
+  <circle cx="32" cy="49" r="5.5" fill="#fff"/>
+  <circle cx="52" cy="15" r="5.5" fill="#fff"/>
+</svg>

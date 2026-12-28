@@ -95,6 +95,7 @@ validate_candidate() {
     base="${cand##*/}"
     case "$rel" in
         bin/wayvibrance|bin/wayvibrance-tray|share/applications/org.kde.wayvibrance-tray.desktop) : ;;
+        share/icons/hicolor/scalable/apps/wayvibrance.svg) : ;;
         */plugins/kwin/effects/plugins/wayvibrance.so) : ;;
         *) echo "REJECT $cand (not a Way Vibrance file)" >&2; return 1 ;;
     esac
@@ -122,7 +123,8 @@ for libdir in lib lib32 lib64; do
     done
 done
 CANDIDATES+=("$REALPREFIX/bin/wayvibrance" "$REALPREFIX/bin/wayvibrance-tray"
-             "$REALPREFIX/share/applications/org.kde.wayvibrance-tray.desktop")
+             "$REALPREFIX/share/applications/org.kde.wayvibrance-tray.desktop"
+             "$REALPREFIX/share/icons/hicolor/scalable/apps/wayvibrance.svg")
 
 MANIFEST=()
 REJECTED=0

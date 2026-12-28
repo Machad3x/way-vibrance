@@ -11,10 +11,16 @@ All notable changes to Way Vibrance are documented here. Format based on
   system language or the new *Language* option in *Settings*. Building now needs the Qt Linguist tools (`qt6-tools` on
   Arch, `qt6-tools-dev` + `qt6-l10n-tools` on Debian/Ubuntu,
   `qt6-qttools-devel` on Fedora).
+- Profiles can be paused: a switch on each row (or Space) stops using a profile
+  without removing it. `wayvibrance app pause|resume <pattern>` does the same.
+  Existing profiles stay active. The switches only appear once KWin runs the
+  new effect, which takes logging out and back in after the update.
 - Documentation in Simplified Chinese; the Portuguese docs caught up with the
   English ones.
 
 ### Changed
+- The app has its own icon: the red, green and blue sliders, with knobs that draw
+  a V. It is used in the menu, the tray and the desktop effects list.
 - New window layout: a sidebar with *Global Color*, *App profiles* and
   *Settings* replaces the single crowded page and the menu bar. About and the
   update check moved to the ☰ button at the bottom of the sidebar.
@@ -29,6 +35,12 @@ All notable changes to Way Vibrance are documented here. Format based on
   (so does the Delete key), and a white mark on its vibrance bar at the exact
   percentage.
 - The hotkey hint is no longer cut off.
+- A maximized window keeps its content centred at a comfortable width instead
+  of stretching the sliders across the screen.
+- The tray icon turns grey, and its tooltip says why, while the effect is off
+  or not loaded.
+- The sliders on *Global Color* fade while the effect is switched off; they can
+  still be adjusted.
 
 ## [0.6.8] - 2026-12-28
 

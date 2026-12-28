@@ -1,5 +1,7 @@
 [English](README.md) | [Português](README.pt.md) | **简体中文**
 
+<img src="tray/icons/wayvibrance.svg" width="96" alt="">
+
 # Way Vibrance
 
 **适用于 Linux Wayland（KDE Plasma）的数字鲜艳度 / 饱和度增强 + RGB 分通道增益 + 按应用配置** —— 相当于 Windows 上的 [vibrance-gui](https://github.com/x64christ/Vibrance-GU) / [VibranceGUI](https://vibrancegui.com)，面向没有显卡驱动调色工具的平台（即 NVIDIA 控制面板中的“数字振动控制”）。可在**任何使用 OpenGL 混成的 KDE Plasma 6 Wayland 会话**中运行：调色在 KWin 内部完成（只有混成器才拥有显示输出），以标准桌面特效的形式实现，视觉效果等同于驱动级的鲜艳度调节。
@@ -54,8 +56,8 @@
 ## 使用
 
 - **窗口**：侧边栏包含三个页面。*全局色彩*提供鲜艳度滑块和红/绿/蓝平衡，*应用配置*列出拥有单独数值的应用（点击即可编辑），*设置*包含快捷键、启动选项、显示器选择器和语言。可以拖动滑块、点击百分比刻度或直接输入数字；当数值不为 100% 时会出现小圆形 **↺** 按钮，只恢复该项数值。所有内容都跟随系统的浅色/深色配色方案，并可通过键盘操作。
-- **托盘菜单**：开启/关闭、鲜艳度快速预设（0–200%，每档 25%）和自动启动。
-- **命令行**：`wayvibrance --help` 显示全部用法（`wayvibrance 1.5`、`toggle`、`rgb …`、`primary …`、`app list|set|del|name|reset|focused`）。
+- **托盘菜单**：开启/关闭、鲜艳度快速预设（0–200%，每档 25%）和自动启动。特效关闭时，图标会变为灰色。
+- **命令行**：`wayvibrance --help` 显示全部用法（`wayvibrance 1.5`、`toggle`、`rgb …`、`primary …`、`app list|set|del|pause|resume|name|reset|focused`）。
 
 ## 重要说明
 

@@ -1,5 +1,7 @@
 [English](README.md) | **Português** | [简体中文](README.zh.md)
 
+<img src="tray/icons/wayvibrance.svg" width="96" alt="">
+
 # Way Vibrance
 
 **Digital Vibrance / boost de saturação + ganhos RGB por canal + perfis por
@@ -93,9 +95,9 @@ Instalou via **pacote**? Use o gerenciador da sua distro:
   restaura só ele. Tudo segue o tema claro/escuro do sistema e funciona pelo
   teclado.
 - **Menu da bandeja**: ligar/desligar, presets rápidos de vibrância (0–200%,
-  de 25 em 25) e início automático.
+  de 25 em 25) e início automático. O ícone fica cinza com o efeito desligado.
 - **CLI**: `wayvibrance --help` mostra tudo
-  (`wayvibrance 1.5`, `toggle`, `rgb …`, `primary …`, `app list|set|del|name|reset|focused`).
+  (`wayvibrance 1.5`, `toggle`, `rgb …`, `primary …`, `app list|set|del|pause|resume|name|reset|focused`).
 
 ## Notas que importam
 

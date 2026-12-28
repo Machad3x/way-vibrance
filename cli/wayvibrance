@@ -31,6 +31,8 @@ Usage:
                                      or with gains: firefox 1.5 1.2 1 0.9).
                                      Quote patterns/names that contain spaces.
   wayvibrance app del <pattern>      remove one
+  wayvibrance app pause <pattern>    stop using one without removing it
+  wayvibrance app resume <pattern>   use it again
   wayvibrance app name <pattern> <name>
                                      cosmetic label in the tray list (empty clears)
   wayvibrance app reset              remove all profiles
@@ -209,6 +211,11 @@ case "$cmd" in
                 [ $# -le 2 ] || die_usage "wayvibrance app list"
                 # each line arrives as "kind:pattern|vib[|r,g,b[|name]]" — just indent it
                 call appRules | sed -e 's/^/  /' | tr -d '\r' || true
+                # Effects from before pausing do not know this method.
+                PAUSED="$(call pausedAppRules 2>/dev/null | sed -e 's/^/  /' | tr -d '\r')" || PAUSED=""
+                if [ -n "${PAUSED//[[:space:]]/}" ]; then
+                    printf 'paused:\n%s\n' "$PAUSED"
+                fi
                 ;;
             set)
                 # Patterns containing spaces must be quoted (one argument).
@@ -232,6 +239,10 @@ case "$cmd" in
                 [ $# -eq 3 ] || { echo "usage: wayvibrance app del '<pattern>'  (quote patterns with spaces)" >&2; exit 1; }
                 call removeAppRule "$3"
                 ;;
+            pause|resume)
+                [ $# -eq 3 ] || { echo "usage: wayvibrance app $2 '<pattern>'  (quote patterns with spaces)" >&2; exit 1; }
+                call setAppRulePaused "$3" "$([ "$2" = pause ] && echo true || echo false)"
+                ;;
             name)
                 if [ $# -eq 3 ] || [ $# -eq 4 ]; then
                     call setAppRuleName "$3" "${4:-}"
@@ -249,7 +260,7 @@ case "$cmd" in
                 call lastFocusedAppId
                 ;;
             *)
-                echo "usage: wayvibrance app {list|set|del|name|reset|focused}  (see: wayvibrance --help)" >&2
+                echo "usage: wayvibrance app {list|set|del|pause|resume|name|reset|focused}  (see: wayvibrance --help)" >&2
                 exit 1
                 ;;
         esac

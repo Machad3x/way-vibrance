@@ -33,6 +33,7 @@ BuildRequires:  wayland-devel
 
 Requires:       plasma-workspace
 Requires:       kf6-kglobalaccel
+Requires:       qt6-qtsvg
 # Standard dialog buttons (OK, Cancel…) in the user's language.
 Recommends:     qt6-qttranslations
 
@@ -60,6 +61,7 @@ D-Bus, with all state persisted to kwinrc.
 %{_bindir}/wayvibrance-tray
 %{_libdir}/qt6/plugins/kwin/effects/plugins/wayvibrance.so
 %{_datadir}/applications/org.kde.wayvibrance-tray.desktop
+%{_datadir}/icons/hicolor/scalable/apps/wayvibrance.svg
 
 %changelog
 * auto - machadex <machad3x@gmail.com>

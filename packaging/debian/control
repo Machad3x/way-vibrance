@@ -32,6 +32,7 @@ Depends:
  ${misc:Depends},
  kwin-wayland,
  plasma-workspace,
+ qt6-svg-plugins | libqt6svg6,
 Recommends:
  qt6-translations-l10n,
 Description: digital vibrance, RGB gains and per-app profiles for KDE Plasma on Wayland

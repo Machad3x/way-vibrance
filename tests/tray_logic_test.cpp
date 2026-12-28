@@ -16,6 +16,8 @@
 #include "main.cpp"
 #undef main
 
+#include <QTemporaryDir>
+
 #include <cstdio>
 
 static int s_failures = 0;
@@ -138,6 +140,32 @@ int main(int argc, char **argv)
     }
     window.setLayoutDirection(Qt::LeftToRight);
     check(questions().isEmpty(), "cancel closes the question");
+
+    // Pausing: only offered when the effect can do it, shown on the row.
+    const auto pausedAt = [&](int row) {
+        return profiles->item(row)->data(ProfileDelegate::PausedRole).toBool();
+    };
+    const auto switchCenter = [&](int row) {
+        return ProfileDelegate::switchRect(Qt::LeftToRight, profiles->visualItemRect(profiles->item(row)))
+            .center();
+    };
+    auto *delegate = static_cast<ProfileDelegate *>(profiles->itemDelegate());
+    Q_EMIT idle.pausedRulesFromEffect(false, {});
+    check(!delegate->showSwitch, "an older effect gets no switches");
+    Q_EMIT idle.pausedRulesFromEffect(true, {QStringLiteral("title:*ring*")});
+    check(delegate->showSwitch && !pausedAt(0) && pausedAt(1), "the paused profile is marked");
+    check(profiles->item(1)->text() != profiles->item(1)->data(ProfileDelegate::SpokenRole).toString(),
+          "a screen reader hears that it is paused");
+    Q_EMIT idle.appRulesFromEffect({QStringLiteral("title:*Ring*|1.2"), QStringLiteral("app:firefox|0.9")});
+    check(pausedAt(0) && !pausedAt(1), "the mark follows its profile, not its row");
+    app.processEvents();
+    profiles->setCurrentRow(0);
+    clickAt(switchCenter(1));
+    check(profiles->currentRow() == 0 && questions().isEmpty()
+              && !QApplication::activeModalWidget(),
+          "the switch neither selects, edits nor removes the profile");
+    Q_EMIT idle.pausedRulesFromEffect(true, {});
+    check(!pausedAt(0) && !pausedAt(1), "resuming clears the mark");
     check(profiles->count() == 2, "cancel keeps the profile");
     window.hide();
     Q_EMIT idle.availableChanged(false);
@@ -151,18 +179,62 @@ int main(int argc, char **argv)
     // Footer and switch label: loaded and switched on are different things.
     auto *enabled = window.findChild<QCheckBox *>(QStringLiteral("wvEnabled"));
     auto *status = window.findChild<QLabel *>(QStringLiteral("wvStatus"));
+    const auto *globalSlider = static_cast<wvslider::PaintedSlider *>(window.findChildren<QSlider *>().first());
+    int statusSignals = 0;
+    QObject::connect(&window, &TrayWindow::statusChanged, [&statusSignals] { ++statusSignals; });
     check(status->text() == TrayWindow::tr("Effect not loaded"), "footer: not loaded");
+    check(!window.effectActive(), "not active while not loaded");
     Q_EMIT idle.availableChanged(true);
     check(status->text() == TrayWindow::tr("Effect active"), "footer: active");
+    check(window.effectActive() && !globalSlider->isFaded(), "active: full colours");
     Q_EMIT idle.enabledFromEffect(false);
     check(status->text() == TrayWindow::tr("Effect off"), "footer: switched off");
     check(enabled->text() == TrayWindow::tr("Disabled"), "switch label: off");
+    check(!window.effectActive() && statusSignals == 2, "the tray icon hears about it");
+    check(globalSlider->isFaded() && globalSlider->isEnabled(), "off: faded but adjustable");
     enabled->click();
     check(status->text() == TrayWindow::tr("Effect active"), "footer follows a click");
+    check(!globalSlider->isFaded(), "colours come back when switched on");
     check(enabled->text() == TrayWindow::tr("Enabled"), "switch label: on");
     enabled->click();
     Q_EMIT idle.availableChanged(false);
     check(status->text() == TrayWindow::tr("Effect not loaded"), "not loaded wins over off");
+
+    // Maximized: the content stops growing and stays centred.
+    window.resize(1920, 1000);
+    window.show();
+    app.processEvents();
+    const auto *content = window.findChild<QWidget *>(QStringLiteral("wvContent"));
+    const int left = content->x() - nav->window()->findChild<QWidget *>(QStringLiteral("wvSidebar"))->width();
+    const int right = window.centralWidget()->width() - content->geometry().right() - 1;
+    check(content->width() == content->maximumWidth(), "content width is capped");
+    check(qAbs(left - right) <= 1, "content is centred");
+    window.resize(window.minimumSizeHint());
+    app.processEvents();
+    check(content->geometry().right() + 1 == window.centralWidget()->width(),
+          "a small window gives the content everything");
+    window.hide();
+
+    // The logo is embedded, and old autostart entries switch to it without
+    // losing anything else.
+    check(!appIcon().pixmap(22, 22).isNull(), "the app icon renders");
+    QTemporaryDir dir;
+    const QString entryPath = dir.filePath(QStringLiteral("entry.desktop"));
+    QFile entry(entryPath);
+    check(entry.open(QIODevice::WriteOnly), "autostart entry written");
+    entry.write("[Desktop Entry]\nIcon=preferences-desktop-color\nHidden=true\n");
+    entry.close();
+    updateAutostartIcon(entryPath);
+    check(entry.open(QIODevice::ReadOnly)
+              && entry.readAll() == "[Desktop Entry]\nIcon=wayvibrance\nHidden=true\n",
+          "only the icon of an old autostart entry changes");
+
+    // Tray icon: greyed out while the effect is off.
+    QPixmap red(22, 22);
+    red.fill(Qt::red);
+    const QColor off = fadedIcon(QIcon(red)).pixmap(22, 22).toImage().pixelColor(11, 11);
+    check(off.red() == off.green() && off.green() == off.blue() && off.alpha() < 255,
+          "the inactive icon is grey and faded");
 
     if (s_failures == 0) {
         std::printf("tray logic guarantees: OK\n");
