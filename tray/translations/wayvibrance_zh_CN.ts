@@ -24,16 +24,8 @@
         <translation>仅用于显示，匹配仍以模式为准</translation>
     </message>
     <message>
-        <source>Vibrance of matching windows</source>
-        <translation>匹配窗口的鲜艳度</translation>
-    </message>
-    <message>
-        <source>Channel gains (these windows only)</source>
-        <translation>通道增益（仅限这些窗口）</translation>
-    </message>
-    <message>
-        <source>Reset RGB</source>
-        <translation>重置 RGB</translation>
+        <source>Remove profile</source>
+        <translation>移除配置</translation>
     </message>
     <message>
         <source>Apply changes?</source>
@@ -49,6 +41,34 @@
     <message>
         <source>Toggle Way Vibrance</source>
         <translation>开启/关闭 Way Vibrance</translation>
+    </message>
+    <message>
+        <source>Vibrance</source>
+        <translation>鲜艳度</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>重置</translation>
+    </message>
+    <message>
+        <source>Reset all three channels to 100%</source>
+        <translation>将三个通道全部重置为 100%</translation>
+    </message>
+    <message>
+        <source>Color balance</source>
+        <translation>色彩平衡</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>红</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>绿</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>蓝</translation>
     </message>
     <message>
         <source>System-wide vibrance and per-channel RGB control for KDE Plasma on Wayland</source>
@@ -98,10 +118,6 @@
         <translation>Way Vibrance</translation>
     </message>
     <message>
-        <source>&amp;Menu</source>
-        <translation>菜单(&amp;M)</translation>
-    </message>
-    <message>
         <source>About Way Vibrance</source>
         <translation>关于 Way Vibrance</translation>
     </message>
@@ -110,52 +126,12 @@
         <translation>检查更新…</translation>
     </message>
     <message>
-        <source>Vibrance</source>
-        <translation>鲜艳度</translation>
-    </message>
-    <message>
         <source>Enabled</source>
         <translation>启用</translation>
     </message>
     <message>
-        <source>Channel gains (RGB)</source>
-        <translation>通道增益 (RGB)</translation>
-    </message>
-    <message>
-        <source>Reset RGB</source>
-        <translation>重置 RGB</translation>
-    </message>
-    <message>
-        <source>Per-app profiles</source>
-        <translation>应用配置</translation>
-    </message>
-    <message>
         <source>No profiles yet</source>
         <translation>暂无配置</translation>
-    </message>
-    <message>
-        <source>Add an application below to give it its own vibrance and RGB gains.</source>
-        <translation>在下方添加应用，即可为其单独设置鲜艳度和 RGB 增益。</translation>
-    </message>
-    <message>
-        <source>Double-click a profile to edit it.
-&apos;app:&apos; patterns match the Wayland app_id / X11 WM_CLASS,
-&apos;title:&apos; patterns match the window caption; &apos;*&apos; and &apos;?&apos; are wildcards.</source>
-        <translation>双击配置即可编辑。
-“app:” 模式匹配 Wayland app_id / X11 WM_CLASS，
-“title:” 模式匹配窗口标题；“*” 和 “?” 为通配符。</translation>
-    </message>
-    <message>
-        <source>From last focused…</source>
-        <translation>从上次使用的窗口…</translation>
-    </message>
-    <message>
-        <source>Add…</source>
-        <translation>添加…</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>移除</translation>
     </message>
     <message>
         <source>Pre-fill the app ID of the window you focused before this one.</source>
@@ -214,16 +190,68 @@
         <translation>自动（第一个输出）</translation>
     </message>
     <message>
-        <source>Connected to the Way Vibrance effect.</source>
-        <translation>已连接到 Way Vibrance 特效。</translation>
-    </message>
-    <message>
         <source>The effect is not loaded in KWin.</source>
         <translation>特效尚未载入 KWin。</translation>
     </message>
     <message>
         <source>KWin refused to load the effect. After a KWin update, install the matching Way Vibrance package (or rebuild it), then log out and back in. OpenGL compositing is required.</source>
         <translation>KWin 拒绝载入该特效。更新 KWin 后，请安装与之匹配的 Way Vibrance 软件包（或重新编译），然后注销并重新登录。需要使用 OpenGL 混成。</translation>
+    </message>
+    <message>
+        <source>Global Color</source>
+        <translation>全局色彩</translation>
+    </message>
+    <message>
+        <source>Applies to every window without its own profile.</source>
+        <translation>适用于所有没有单独配置的窗口。</translation>
+    </message>
+    <message>
+        <source>App profiles</source>
+        <translation>应用配置</translation>
+    </message>
+    <message>
+        <source>Matching windows use these values instead of the global ones.</source>
+        <translation>匹配的窗口使用这些数值，而不是全局数值。</translation>
+    </message>
+    <message>
+        <source>Add an application below to give it its own vibrance and color balance.</source>
+        <translation>在下方添加应用，即可为其单独设置鲜艳度和色彩平衡。</translation>
+    </message>
+    <message>
+        <source>Add from last used window</source>
+        <translation>从上次使用的窗口添加</translation>
+    </message>
+    <message>
+        <source>Add app…</source>
+        <translation>添加应用…</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>页面</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>菜单</translation>
+    </message>
+    <message>
+        <source>Effect active</source>
+        <translation>特效运行中</translation>
+    </message>
+    <message>
+        <source>Effect not loaded</source>
+        <translation>特效未载入</translation>
+    </message>
+    <message>
+        <source>%1, RGB %2/%3/%4</source>
+        <translation>%1，RGB %2/%3/%4</translation>
+    </message>
+    <message>
+        <source>Click to edit. Press Delete to remove.</source>
+        <translation>点击可编辑，按 Delete 键可移除。</translation>
     </message>
     <message>
         <source>System-wide vibrance and per-channel RGB control for KDE Plasma on Wayland.&lt;br&gt;&lt;br&gt;A KWin effect plus a tray controller, talking to each other over D-Bus for flicker-free live adjustments.&lt;br&gt;&lt;br&gt;&lt;a href=&quot;https://github.com/Machad3x/way-vibrance&quot;&gt;github.com/Machad3x/way-vibrance&lt;/a&gt;</source>

@@ -14,6 +14,19 @@ All notable changes to Way Vibrance are documented here. Format based on
 - Documentation in Simplified Chinese; the Portuguese docs caught up with the
   English ones.
 
+### Changed
+- New window layout: a sidebar with *Global Color*, *App profiles* and
+  *Settings* replaces the single crowded page and the menu bar. About and the
+  update check moved to the ☰ button at the bottom of the sidebar.
+- The vibrance slider shows the colour range it controls, from grey through
+  the spectrum in order. Clickable marks at 0/50/100/150/200% replace the nine
+  preset buttons, whose labels were cut off; the tray menu keeps all nine.
+- Percentages can be typed. The color balance sliders fill from their neutral
+  middle, and reset buttons only show when there is something to reset.
+- Profiles show the app's icon and open with a single click; *Remove* moved
+  into the editor (or press Delete in the list).
+- The hotkey hint is no longer cut off.
+
 ## [0.6.8] - 2026-12-28
 
 ### Fixed

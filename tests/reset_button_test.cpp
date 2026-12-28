@@ -117,21 +117,19 @@ int main(int argc, char **argv)
         check(slider.value() == 150, "custom default restored");
     }
 
-    // ---- 5. percentage labels keep the trailing button column stable ----
+    // ---- 5. only visible when there is something to reset ----
     {
         QWidget parent;
-        QLabel *wide = createSliderValueLabel(&parent, 200);
-        QLabel *shortValue = createSliderValueLabel(&parent, 200);
-        check(wide->alignment().testFlag(Qt::AlignRight), "percentage right-aligned");
-        check(wide->alignment().testFlag(Qt::AlignVCenter), "percentage vertically centred");
-        wide->setText(QStringLiteral("200%"));
-        shortValue->setText(QStringLiteral("5%"));
-        check(wide->width() == shortValue->width(),
-              "same column width regardless of the displayed value");
-        check(wide->width() > wide->fontMetrics().horizontalAdvance(QStringLiteral("200%")),
-              "column width fits the widest value");
-        check(wide->minimumWidth() == wide->maximumWidth(),
-              "fixed width (not a growing label) is what aligns the rows");
+        QSlider slider(&parent);
+        slider.setRange(0, 200);
+        slider.setValue(100);
+        QToolButton *reset = createResetButton(&parent, &slider, 100);
+        check(reset->isHidden(), "hidden at the default");
+        check(reset->sizePolicy().retainSizeWhenHidden(), "hidden button keeps its space");
+        slider.setValue(120);
+        check(!reset->isHidden(), "shown once the value differs");
+        reset->click();
+        check(reset->isHidden(), "hidden again after resetting");
     }
 
     fprintf(stderr, "reset_button_test: total=%d failures=%d\n", s_total, s_failed);

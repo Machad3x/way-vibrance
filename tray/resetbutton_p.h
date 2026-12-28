@@ -3,43 +3,20 @@
 
     SPDX-License-Identifier: GPL-2.0-or-later
 
-    Small circular "reset to default" button shown to the right of a
-    slider's percentage label, plus the label itself. Shared by the tray
-    window and the per-app profile dialog so both stay visually and
-    behaviorally identical; the click semantics are covered by
-    tests/reset_button_test.cpp.
+    Small circular "reset to default" button shown next to a slider's
+    percentage. Shared by the tray window and the per-app profile dialog so
+    both stay visually and behaviorally identical; the click semantics are
+    covered by tests/reset_button_test.cpp.
 */
 
 #pragma once
 
-#include <QLabel>
 #include <QObject>
 #include <QSlider>
+#include <QSizePolicy>
 #include <QStringLiteral>
 #include <QToolButton>
 #include <QWidget>
-
-/**
- * Creates the percentage label that sits between a slider and its reset
- * button.
- *
- * The label is right-aligned and wide enough for the largest value the
- * slider can show. Right alignment keeps the digits on the same edge, and
- * the fixed width keeps the reset button in the same column even when one
- * row reads "80%" and another reads "137%" — both are values in this UI
- * (RGB gains and per-app vibrance).
- */
-inline QLabel *createSliderValueLabel(QWidget *parent, int maximum = 200)
-{
-    auto *label = new QLabel(parent);
-    label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    // Reserve the widest text plus a little trailing breathing room. Fixed
-    // width (not minimum) is what makes every row's trailing edge identical.
-    label->setFixedWidth(label->fontMetrics().horizontalAdvance(
-                             QStringLiteral("%1%").arg(maximum))
-                         + 12);
-    return label;
-}
 
 /**
  * Creates an 18x18 circular tool button that resets @p slider to
@@ -51,6 +28,9 @@ inline QLabel *createSliderValueLabel(QWidget *parent, int maximum = 200)
  * normal QSlider::valueChanged path, which is what updates the percentage
  * label, marks the profile dialog dirty and pushes the change to the
  * effect — the button therefore needs no wiring of its own beyond this.
+ *
+ * There is nothing to reset at the default, so the button only shows while
+ * the value differs from it. Its space stays reserved: rows never shift.
  *
  * Styling comes from the application sheet (tray/style_p.h) through the
  * "wvReset" property, not from an inline setStyleSheet(): that way a KDE
@@ -73,6 +53,15 @@ inline QToolButton *createResetButton(QWidget *parent, QSlider *slider, int defa
 
     QObject::connect(button, &QToolButton::clicked, slider, [slider, defaultValue] {
         slider->setValue(qBound(slider->minimum(), defaultValue, slider->maximum()));
+        // The button hides itself now; keep keyboard focus on this row.
+        slider->setFocus();
+    });
+    QSizePolicy policy = button->sizePolicy();
+    policy.setRetainSizeWhenHidden(true);
+    button->setSizePolicy(policy);
+    button->setVisible(slider->value() != defaultValue);
+    QObject::connect(slider, &QSlider::valueChanged, button, [button, defaultValue](int value) {
+        button->setVisible(value != defaultValue);
     });
     return button;
 }

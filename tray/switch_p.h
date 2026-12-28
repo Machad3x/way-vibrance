@@ -58,7 +58,7 @@ public:
     {
         const QFontMetrics metrics(fontMetrics());
         return QSize(metrics.horizontalAdvance(text()) + kGap + kTrackWidth
-                         + 2 * kEdge + kTextInset,
+                         + 2 * kEdge + 2 * kTextInset,
                      qMax(metrics.height(), kHeight));
     }
 

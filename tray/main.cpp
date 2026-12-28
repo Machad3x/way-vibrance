@@ -10,7 +10,7 @@
 
 #include "i18n_p.h"
 #include "resetbutton_p.h"
-#include "segmented_p.h"
+#include "sliders_p.h"
 #include "style_p.h"
 #include "switch_p.h"
 #include "version_p.h"
@@ -30,10 +30,12 @@
 #include <QEvent>
 #include <QFile>
 #include <QFont>
-#include <QGroupBox>
 #include <QAction>
 #include <QIcon>
+#include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -43,18 +45,18 @@
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
-#include <QMenuBar>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPushButton>
 #include <QAbstractButton>
-#include <QButtonGroup>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QPainter>
 #include <QStandardPaths>
+#include <QStyledItemDelegate>
 #include <QStyle>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -68,6 +70,7 @@
 #include <KAboutData>
 #include <KConfigGroup>
 #include <KDBusService>
+#include <KDesktopFile>
 #include "common_limits.h"
 #include <KGlobalAccel>
 #include <KGlobalShortcutInfo>
@@ -953,7 +956,7 @@ static bool parseProfileEntry(const QString &entry, ProfileValues &out)
 
 /**
  * "org.kde.dolphin" -> "Dolphin", "steam_app_730" -> "Steam app 730".
- * Globs stay verbatim (they are the meaningful part), title patterns keep
+ * App globs show the bare pattern (it is the meaningful part), title patterns keep
  * their prefix so the user sees what kind of rule it is.
  */
 static QString friendlyAppName(const QString &prefixedPattern)
@@ -961,7 +964,7 @@ static QString friendlyAppName(const QString &prefixedPattern)
     const bool titleRule = prefixedPattern.startsWith(QLatin1String("title:"));
     const QString body = prefixedPattern.mid(titleRule ? 6 : 4);
     if (titleRule || body.contains(QLatin1Char('*')) || body.contains(QLatin1Char('?'))) {
-        return prefixedPattern;
+        return titleRule ? prefixedPattern : body;
     }
     QString name = body.section(QLatin1Char('.'), -1);
     name.replace(QLatin1Char('_'), QLatin1Char(' '));
@@ -971,6 +974,304 @@ static QString friendlyAppName(const QString &prefixedPattern)
     name = name.at(0).toUpper() + name.mid(1);
     return name;
 }
+
+/** Icon for a profile: the app's own desktop entry, then the icon theme. */
+static QIcon profileIcon(const QString &prefixedPattern)
+{
+    const bool titleRule = prefixedPattern.startsWith(QLatin1String("title:"));
+    const QString id = prefixedPattern.mid(titleRule ? 6 : 4);
+    // The pattern arrives over D-Bus: only a plain id may become a file name.
+    const bool plainId = !titleRule && !id.isEmpty() && !id.contains(QLatin1Char('/'))
+        && !id.contains(QLatin1Char('*')) && !id.contains(QLatin1Char('?'));
+    if (plainId) {
+        const QString entry = QStandardPaths::locate(QStandardPaths::ApplicationsLocation,
+                                                     id + QStringLiteral(".desktop"));
+        if (!entry.isEmpty()) {
+            const QIcon icon = QIcon::fromTheme(KDesktopFile(entry).readIcon());
+            if (!icon.isNull()) {
+                return icon;
+            }
+        }
+        for (const QString &name : {id, id.toLower(), id.section(QLatin1Char('.'), -1).toLower()}) {
+            const QIcon icon = QIcon::fromTheme(name);
+            if (!icon.isNull()) {
+                return icon;
+            }
+        }
+    }
+    return QIcon::fromTheme(QStringLiteral("application-x-executable"),
+                            QApplication::style()->standardIcon(QStyle::SP_FileIcon));
+}
+
+// ---------------------------------------------------------------------------
+// Building blocks shared by the main window and the profile dialog
+// ---------------------------------------------------------------------------
+
+/** Card surface; colours come from the application sheet (wvCard). */
+static QFrame *createCard(QWidget *parent)
+{
+    auto *card = new QFrame(parent);
+    card->setProperty("wvCard", true);
+    return card;
+}
+
+/** Label with a bold and optionally larger font, relative to the system one. */
+static QLabel *createTitle(const QString &text, QWidget *parent, qreal scale)
+{
+    auto *label = new QLabel(text, parent);
+    QFont font = label->font();
+    font.setBold(true);
+    // Style sheets may define fonts in pixels (pointSizeF() == -1).
+    if (font.pointSizeF() > 0.0) {
+        font.setPointSizeF(font.pointSizeF() * scale);
+    } else if (font.pixelSize() > 0) {
+        font.setPixelSize(qRound(font.pixelSize() * scale));
+    }
+    label->setFont(font);
+    return label;
+}
+
+static QLabel *createHint(const QString &text, QWidget *parent)
+{
+    auto *label = new QLabel(text, parent);
+    label->setProperty("wvHint", true);
+    label->setWordWrap(true);
+    return label;
+}
+
+/** "Vibrance" card: title, reset, editable percentage and the slider. */
+static QFrame *createVibranceCard(QWidget *parent, QSlider *&slider)
+{
+    auto *card = createCard(parent);
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(6);
+
+    slider = new wvslider::VibranceSlider(card);
+    slider->setAccessibleName(QObject::tr("Vibrance"));
+    auto *header = new QHBoxLayout();
+    header->setSpacing(10);
+    header->addWidget(createTitle(QObject::tr("Vibrance"), card, 1.1), 1);
+    header->addWidget(createResetButton(card, slider, wvslider::kNeutral), 0, Qt::AlignVCenter);
+    header->addWidget(wvslider::createPercentBox(card, slider), 0, Qt::AlignVCenter);
+    layout->addLayout(header);
+    layout->addWidget(slider);
+    return card;
+}
+
+/** "Color balance" card: one row per RGB channel, plus a reset for all. */
+static QFrame *createBalanceCard(QWidget *parent, QSlider *&red, QSlider *&green, QSlider *&blue)
+{
+    auto *card = createCard(parent);
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(8);
+
+    auto *resetAll = new QPushButton(QObject::tr("Reset"), card);
+    resetAll->setToolTip(QObject::tr("Reset all three channels to 100%"));
+    QSizePolicy policy = resetAll->sizePolicy();
+    policy.setRetainSizeWhenHidden(true);
+    resetAll->setSizePolicy(policy);
+    auto *header = new QHBoxLayout();
+    header->addWidget(createTitle(QObject::tr("Color balance"), card, 1.1), 1);
+    header->addWidget(resetAll);
+    layout->addLayout(header);
+
+    // A grid keeps the sliders aligned whatever the channel names measure
+    // in the current language.
+    auto *grid = new QGridLayout();
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(6);
+    grid->setColumnStretch(1, 1);
+    const QString names[] = {QObject::tr("Red"), QObject::tr("Green"), QObject::tr("Blue")};
+    QSlider *sliders[3] = {};
+    for (int i = 0; i < 3; ++i) {
+        sliders[i] = new wvslider::ChannelSlider(i, card);
+        sliders[i]->setAccessibleName(names[i]);
+        grid->addWidget(new QLabel(names[i], card), i, 0);
+        grid->addWidget(sliders[i], i, 1);
+        grid->addWidget(createResetButton(card, sliders[i], wvslider::kNeutral), i, 2);
+        grid->addWidget(wvslider::createPercentBox(card, sliders[i]), i, 3);
+    }
+    layout->addLayout(grid);
+    red = sliders[0];
+    green = sliders[1];
+    blue = sliders[2];
+
+    const auto updateReset = [resetAll, red, green, blue] {
+        resetAll->setVisible(red->value() != wvslider::kNeutral
+                             || green->value() != wvslider::kNeutral
+                             || blue->value() != wvslider::kNeutral);
+    };
+    updateReset();
+    for (QSlider *slider : sliders) {
+        QObject::connect(slider, &QSlider::valueChanged, resetAll, updateReset);
+    }
+    QObject::connect(resetAll, &QPushButton::clicked, card, [red, green, blue] {
+        red->setFocus(); // the button is about to hide itself
+        red->setValue(wvslider::kNeutral);
+        green->setValue(wvslider::kNeutral);
+        blue->setValue(wvslider::kNeutral);
+    });
+    return card;
+}
+
+/** Sidebar row: the regular item plus an optional count at the far end. */
+class NavDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    static constexpr int CountRole = Qt::UserRole;
+
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        // Always reserved, so the sidebar does not grow with the first profile.
+        size.rwidth() += option.fontMetrics.horizontalAdvance(QString::number(kMaxAppRules)) + 24;
+        return size;
+    }
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::paint(painter, option, index);
+        const int count = index.data(CountRole).toInt();
+        if (count > 0) {
+            painter->save();
+            painter->setFont(option.font);
+            const wvstyle::ThemeColors colors = wvstyle::themeColors(option.palette);
+            painter->setPen(option.state & QStyle::State_Selected ? colors.text : colors.muted);
+            painter->drawText(option.rect.adjusted(12, 0, -12, 0),
+                              Qt::AlignVCenter
+                                  | (option.direction == Qt::RightToLeft ? Qt::AlignLeft
+                                                                         : Qt::AlignRight)
+                                  | Qt::AlignAbsolute,
+                              QString::number(count));
+            painter->restore();
+        }
+    }
+};
+
+/** Sidebar list: exactly as wide as its longest (translated) entry. */
+class NavList : public QListWidget
+{
+public:
+    explicit NavList(QWidget *parent = nullptr)
+        : QListWidget(parent)
+    {
+        setObjectName(QStringLiteral("wvNav"));
+        setItemDelegate(new NavDelegate(this));
+        setIconSize(QSize(22, 22));
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(qMax(160, sizeHintForColumn(0)) + 2 * frameWidth(),
+                     QListWidget::sizeHint().height());
+    }
+};
+
+/** Profile row: icon, name, pattern, a small vibrance gauge and the value. */
+class ProfileDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    static constexpr int NameRole = Qt::UserRole + 1;
+    static constexpr int DetailRole = Qt::UserRole + 2;
+    static constexpr int PercentRole = Qt::UserRole + 3;
+
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override
+    {
+        return QSize(280, qMax(kIcon, 2 * option.fontMetrics.height()) + 18);
+    }
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override
+    {
+        const wvstyle::ThemeColors colors = wvstyle::themeColors(option.palette);
+        const bool rtl = option.direction == Qt::RightToLeft;
+        const QRect row = option.rect;
+        const auto place = [&](int x, int width, int y, int height) {
+            return QStyle::visualRect(option.direction, row,
+                                      QRect(row.left() + x, y, width, height));
+        };
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setOpacity(option.state & QStyle::State_Enabled ? 1.0 : 0.5);
+        QColor surface = colors.card;
+        const bool selected = option.state & QStyle::State_Selected;
+        if (selected || (option.state & QStyle::State_MouseOver)) {
+            surface = selected ? colors.selection : colors.hover;
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(surface);
+            painter->drawRoundedRect(QRectF(row).adjusted(2, 2, -2, -2), 6, 6);
+        }
+        if (index.row() > 0) {
+            painter->fillRect(QRect(row.left() + kMargin, row.top(), row.width() - 2 * kMargin, 1),
+                              colors.border);
+        }
+
+        index.data(Qt::DecorationRole).value<QIcon>().paint(
+            painter, place(kMargin, kIcon, row.top() + (row.height() - kIcon) / 2, kIcon));
+
+        // Trailing columns, from the far end: chevron, value, gauge.
+        const int valueWidth = option.fontMetrics.horizontalAdvance(QStringLiteral("200%")) + 4;
+        const int chevronX = row.width() - kMargin - 6;
+        const int valueX = chevronX - 12 - valueWidth;
+        const int gaugeX = valueX - 12 - kGauge;
+        const QRectF chevron = place(chevronX, 5, row.center().y() - 4, 10);
+        const qreal tip = rtl ? chevron.left() : chevron.right();
+        const qreal base = rtl ? chevron.right() : chevron.left();
+        painter->setPen(QPen(colors.muted, 1.4));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawPolyline(QPolygonF({QPointF(base, chevron.top()),
+                                         QPointF(tip, chevron.center().y()),
+                                         QPointF(base, chevron.bottom())}));
+
+        const int percent = index.data(PercentRole).toInt();
+        const Qt::Alignment leading = Qt::AlignVCenter | Qt::AlignAbsolute
+            | (rtl ? Qt::AlignRight : Qt::AlignLeft);
+        const Qt::Alignment trailing = Qt::AlignVCenter | Qt::AlignAbsolute
+            | (rtl ? Qt::AlignLeft : Qt::AlignRight);
+        painter->setPen(colors.text);
+        painter->setFont(option.font);
+        painter->drawText(place(valueX, valueWidth, row.top(), row.height()), trailing,
+                          QStringLiteral("%1%").arg(percent));
+
+        int textEnd = valueX - 12;
+        if (gaugeX > kTextX + 140) { // a narrow window keeps the names instead
+            wvslider::VibranceSlider::paintGroove(
+                *painter, place(gaugeX, kGauge, row.center().y() - 2, 6), percent / 200.0,
+                surface, rtl);
+            textEnd = gaugeX - 16;
+        }
+
+        const int textWidth = qMax(0, textEnd - kTextX);
+        const int line = option.fontMetrics.height();
+        const int top = row.top() + (row.height() - 2 * line) / 2;
+        QFont bold = option.font;
+        bold.setBold(true);
+        painter->setFont(bold);
+        painter->drawText(place(kTextX, textWidth, top, line), leading,
+                          QFontMetrics(bold).elidedText(index.data(NameRole).toString(),
+                                                        Qt::ElideRight, textWidth));
+        painter->setFont(option.font);
+        painter->setPen(selected ? colors.text : colors.muted);
+        painter->drawText(place(kTextX, textWidth, top + line, line), leading,
+                          option.fontMetrics.elidedText(index.data(DetailRole).toString(),
+                                                        Qt::ElideRight, textWidth));
+        painter->restore();
+    }
+
+private:
+    static constexpr int kMargin = 14;
+    static constexpr int kIcon = 32;
+    static constexpr int kGauge = 110;
+    static constexpr int kTextX = kMargin + kIcon + 12;
+};
 
 /**
  * Add/edit dialog for a per-app profile — its own window, mirroring the
@@ -1018,78 +1319,36 @@ public:
             connect(m_name, &QLineEdit::textChanged, this, [this] { markDirty(); });
         }
 
-        // Same card treatment as the RGB gains below, so the slider,
-        // percentage column and reset buttons line up across both sections.
-        auto *vibranceBox = new QGroupBox(tr("Vibrance of matching windows"), this);
-        auto *vibranceLayout = new QVBoxLayout(vibranceBox);
-        vibranceLayout->setSpacing(6);
-        makeSliderRow(vibranceLayout, QString(), kMinPercent, m_vibSlider, m_vibValue);
-
-        // Quick values, same set as the global presets row: one exclusive
-        // segmented control. A click still goes through QSlider so the
-        // existing dirty/label/apply path is untouched.
-        m_presetGroup = new QButtonGroup(this);
-        m_presetGroup->setExclusive(true);
-        auto *presetRow = new QHBoxLayout();
-        presetRow->setSpacing(0);
-        // Two passes so every segment ends up the exact same width: the
-        // widest label sets the shared minimum, then stretch 1 distributes
-        // the rest equally (no text-length jitter between 0% and 200%).
-        QList<QPushButton *> dialogPresets;
-        dialogPresets.reserve(wvseg::kPresetCount);
-        for (int i = 0; i < wvseg::kPresetCount; ++i) {
-            const int percent = wvseg::kPresetValues[i];
-            auto *presetButton = wvseg::createPresetButton(
-                vibranceBox, QStringLiteral("%1%").arg(percent), i == 0,
-                i == wvseg::kPresetCount - 1);
-            presetButton->setProperty("wvPresetValue", percent);
-            m_presetGroup->addButton(presetButton);
-            connect(presetButton, &QPushButton::clicked, this, [this, percent] {
-                m_vibSlider->setValue(percent); // the valueChanged path marks dirty and refreshes the label
-                // An unchanged value emits no valueChanged, so a click on the
-                // already-active preset must still re-assert the group state.
-                wvseg::syncPresetGroup(m_presetGroup, m_vibSlider->value());
-            });
-            dialogPresets.append(presetButton);
-        }
-        int maxPresetWidth = 0;
-        for (auto *b : dialogPresets) {
-            maxPresetWidth = qMax(maxPresetWidth, b->sizeHint().width());
-        }
-        for (auto *b : dialogPresets) {
-            b->setMinimumWidth(maxPresetWidth);
-            presetRow->addWidget(b, 1);
-        }
-        vibranceLayout->addLayout(presetRow);
-        connect(m_vibSlider, &QSlider::valueChanged, this, [this](int percent) {
-            wvseg::syncPresetGroup(m_presetGroup, percent);
-        });
-        wvseg::syncPresetGroup(m_presetGroup, m_vibSlider->value());
-        layout->addWidget(vibranceBox);
-
+        // The same cards as the Global Color page. Values only reach the
+        // effect through Apply/OK here, so a change just marks the dialog.
+        layout->addWidget(createVibranceCard(this, m_vibSlider));
+        connect(m_vibSlider, &QSlider::valueChanged, this, [this] { markDirty(); });
         if (fullApi) {
-            m_gainsBox = new QGroupBox(tr("Channel gains (these windows only)"), this);
-            auto *gainsLayout = new QVBoxLayout(m_gainsBox);
-            gainsLayout->setSpacing(6);
-            makeSliderRow(gainsLayout, QStringLiteral("R"), kRgbMinPercent, m_redSlider, m_redValue);
-            makeSliderRow(gainsLayout, QStringLiteral("G"), kRgbMinPercent, m_greenSlider, m_greenValue);
-            makeSliderRow(gainsLayout, QStringLiteral("B"), kRgbMinPercent, m_blueSlider, m_blueValue);
-            auto *resetRgb = new QPushButton(tr("Reset RGB"), m_gainsBox);
-            connect(resetRgb, &QPushButton::clicked, this, [this] {
-                m_redSlider->setValue(100);
-                m_greenSlider->setValue(100);
-                m_blueSlider->setValue(100);
-            });
-            gainsLayout->addWidget(resetRgb);
-            layout->addWidget(m_gainsBox);
+            layout->addWidget(createBalanceCard(this, m_redSlider, m_greenSlider, m_blueSlider));
+            for (QSlider *slider : {m_redSlider, m_greenSlider, m_blueSlider}) {
+                connect(slider, &QSlider::valueChanged, this, [this] { markDirty(); });
+            }
         }
+        layout->addStretch(1);
 
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
         buttons->addButton(QDialogButtonBox::Apply);
         m_okButton = buttons->button(QDialogButtonBox::Ok);
         m_applyButton = buttons->button(QDialogButtonBox::Apply);
         m_applyButton->setEnabled(false);
-        layout->addWidget(buttons);
+        // Only for a rule that exists on the effect (see setAppliedOnce).
+        m_removeButton = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-delete")),
+                                         tr("Remove profile"), this);
+        m_removeButton->setAutoDefault(false);
+        m_removeButton->hide();
+        connect(m_removeButton, &QPushButton::clicked, this, [this] {
+            emit removeRequested();
+            reject();
+        });
+        auto *buttonRow = new QHBoxLayout();
+        buttonRow->addWidget(m_removeButton);
+        buttonRow->addWidget(buttons, 1);
+        layout->addLayout(buttonRow);
         connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
         connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
         connect(m_applyButton, &QAbstractButton::clicked, this, [this] {
@@ -1101,7 +1360,7 @@ public:
         });
         connect(m_pattern, &QLineEdit::textChanged, this, [this] { markDirty(); });
 
-        resize(460, fullApi ? 380 : 260);
+        resize(sizeHint().expandedTo(QSize(520, 0)));
         updateButtons();
     }
 
@@ -1122,9 +1381,6 @@ public:
             m_blueSlider->setValue(qBound(kRgbMinPercent, bluePercent, kRgbMaxPercent));
         }
         m_suppressDirty = false;
-        // setValue() only emits valueChanged when the value actually
-        // changes, so the group needs an explicit sync for a no-op edit.
-        wvseg::syncPresetGroup(m_presetGroup, m_vibSlider->value());
         updateButtons();
     }
 
@@ -1134,7 +1390,11 @@ public:
      * A never-applied dialog saves silently on OK instead of asking about
      * "changes": pressing OK on a brand-new profile *is* the intent to save.
      */
-    void setAppliedOnce(bool applied) { m_appliedOnce = applied; }
+    void setAppliedOnce(bool applied)
+    {
+        m_appliedOnce = applied;
+        m_removeButton->setVisible(applied);
+    }
 
     /** The pattern with its kind prefix, as the effect's setAppRule takes it. */
     QString prefixedPattern() const
@@ -1152,6 +1412,7 @@ public:
 
 Q_SIGNALS:
     void applyRequested();
+    void removeRequested();
 
 protected:
     void done(int result) override
@@ -1199,50 +1460,14 @@ private:
         m_applyButton->setEnabled(valid && m_dirty);
     }
 
-    void makeSliderRow(QVBoxLayout *layout, const QString &channel,
-                       int minimum, QSlider *&slider, QLabel *&value)
-    {
-        auto *row = new QHBoxLayout();
-        if (!channel.isEmpty()) {
-            auto *label = new QLabel(channel, this);
-            // The application sheet owns the semantic colour; keeping it out
-            // of an inline stylesheet is what lets a scheme switch re-polish
-            // the label with the rest of the window.
-            label->setProperty("wvChannel", channel);
-            label->setFixedWidth(12);
-            row->addWidget(label);
-        }
-        slider = new QSlider(Qt::Horizontal, this);
-        slider->setRange(minimum, kMaxPercent);
-        slider->setValue(100);
-        if (!channel.isEmpty()) {
-            slider->setProperty("wvChannel", channel);
-        }
-        value = createSliderValueLabel(this, kMaxPercent);
-        value->setText(QStringLiteral("100%"));
-        row->addWidget(slider, 1);
-        row->addWidget(value, 0, Qt::AlignVCenter);
-        row->addWidget(createResetButton(this, slider, 100), 0, Qt::AlignVCenter);
-        layout->addLayout(row);
-        connect(slider, &QSlider::valueChanged, this, [this, value](int percent) {
-            value->setText(QStringLiteral("%1%").arg(percent));
-            markDirty();
-        });
-    }
-
     QComboBox *m_kind = nullptr;
     QLineEdit *m_pattern = nullptr;
-    QGroupBox *m_gainsBox = nullptr;
     QLineEdit *m_name = nullptr;
-    QButtonGroup *m_presetGroup = nullptr;
     QSlider *m_vibSlider = nullptr;
-    QLabel *m_vibValue = nullptr;
     QSlider *m_redSlider = nullptr;
-    QLabel *m_redValue = nullptr;
     QSlider *m_greenSlider = nullptr;
-    QLabel *m_greenValue = nullptr;
     QSlider *m_blueSlider = nullptr;
-    QLabel *m_blueValue = nullptr;
+    QPushButton *m_removeButton = nullptr;
     QPushButton *m_okButton = nullptr;
     QAbstractButton *m_applyButton = nullptr;
     bool m_dirty = false;
@@ -1270,251 +1495,103 @@ public:
     {
         setWindowTitle(tr("Way Vibrance"));
 
-        // Native menu bar: one "Menu" entry with About and update checking,
-        // so both are discoverable from inside the app (the tray context
-        // menu exposes the same two actions when the window is hidden).
-        auto *appMenu = menuBar()->addMenu(tr("&Menu"));
-        appMenu->addAction(QIcon::fromTheme(QStringLiteral("help-about")),
-                           tr("About Way Vibrance"), this, &TrayWindow::showAbout);
-        appMenu->addAction(QIcon::fromTheme(QStringLiteral("system-software-update")),
-                           tr("Check for Updates…"), this, &TrayWindow::checkForUpdates);
-
         auto *central = new QWidget(this);
-
-        // Two panes: the global controls on the left, the per-app profile
-        // editor on the right — a distinct "section" of the app that hides
-        // (and lets the window collapse back) when unsupported.
         auto *columns = new QHBoxLayout(central);
-        columns->setContentsMargins(16, 16, 16, 16);
-        columns->setSpacing(18);
-        auto *outerLayout = new QVBoxLayout();
-        // Tight enough that the whole window (including the extra "Load
-        // effect" row) still fits a 1366x768 work area, which the first
-        // card layout overshot by a few pixels.
-        outerLayout->setSpacing(8);
-        columns->addLayout(outerLayout, 5);
-        m_sidePane = new QWidget(central);
-        auto *sideLayout = new QVBoxLayout(m_sidePane);
-        sideLayout->setContentsMargins(0, 0, 0, 0);
-        sideLayout->setSpacing(12);
-        columns->addWidget(m_sidePane, 4);
+        columns->setContentsMargins(0, 0, 0, 0);
+        columns->setSpacing(0);
+        columns->addWidget(createSidebar(central));
 
-        m_statusLabel = new QLabel(central);
-        m_statusLabel->setWordWrap(true);
-        outerLayout->addWidget(m_statusLabel);
+        auto *content = new QVBoxLayout();
+        content->setContentsMargins(24, 20, 24, 20);
+        content->setSpacing(16);
+        columns->addLayout(content, 1);
 
-        // The primary slider lives in a card like every other section, so
-        // its percentage column and reset button line up with the RGB rows
-        // instead of extending to the window edge.
-        auto *vibranceGroup = new QGroupBox(tr("Vibrance"), central);
-        auto *vibranceLayout = new QVBoxLayout(vibranceGroup);
-        vibranceLayout->setSpacing(6);
+        // Only shown while the effect is missing: what happened and the way
+        // out, above whichever page is open.
+        m_effectNotice = createCard(central);
+        auto *noticeLayout = new QHBoxLayout(m_effectNotice);
+        noticeLayout->setContentsMargins(16, 12, 16, 12);
+        noticeLayout->setSpacing(12);
+        m_noticeLabel = new QLabel(m_effectNotice);
+        m_noticeLabel->setWordWrap(true);
+        auto *loadButton = new QPushButton(tr("Load effect into KWin"), m_effectNotice);
+        connect(loadButton, &QPushButton::clicked, this, [controller] { controller->ensureEffectLoaded(); });
+        noticeLayout->addWidget(m_noticeLabel, 1);
+        noticeLayout->addWidget(loadButton);
+        content->addWidget(m_effectNotice);
 
-        auto *row = new QHBoxLayout();
-        m_slider = new QSlider(Qt::Horizontal, vibranceGroup);
-        m_slider->setRange(kMinPercent, kMaxPercent);
-        m_slider->setValue(100);
-        m_valueLabel = createSliderValueLabel(vibranceGroup, kMaxPercent);
-        // The slider starts at 100 but does not emit valueChanged for its
-        // initial value; without this the row shows an empty gap until the
-        // first state push (and forever when the effect is unavailable).
-        m_valueLabel->setText(QStringLiteral("100%"));
-        row->addWidget(m_slider, 1);
-        row->addWidget(m_valueLabel, 0, Qt::AlignVCenter);
-        row->addWidget(createResetButton(vibranceGroup, m_slider, 100), 0, Qt::AlignVCenter);
-        vibranceLayout->addLayout(row);
+        // One page per sidebar entry, in the same order (see Page).
+        m_pages = new QStackedWidget(central);
+        content->addWidget(m_pages, 1);
+        connect(m_nav, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
 
-        m_enabledCheck = new wvswitch::Switch(tr("Enabled"), vibranceGroup);
+        // Global Color: what every window without a profile looks like.
+        QHBoxLayout *colorHeader = nullptr;
+        QVBoxLayout *colorLayout = addPage(tr("Global Color"),
+                                           tr("Applies to every window without its own profile."),
+                                           &colorHeader);
+        m_enabledCheck = new wvswitch::Switch(tr("Enabled"), m_pages);
         m_enabledCheck->setChecked(true);
-        vibranceLayout->addWidget(m_enabledCheck);
-
-        m_presetGroup = new QButtonGroup(this);
-        m_presetGroup->setExclusive(true);
-        auto *presets = new QHBoxLayout();
-        presets->setSpacing(0);
-        // Two passes so every segment ends up the exact same width (no
-        // text-length jitter between 0% and 200%).
-        QList<QPushButton *> trayPresets;
-        trayPresets.reserve(wvseg::kPresetCount);
-        for (int i = 0; i < wvseg::kPresetCount; ++i) {
-            const int percent = wvseg::kPresetValues[i];
-            auto *button = wvseg::createPresetButton(
-                vibranceGroup, QStringLiteral("%1%").arg(percent), i == 0,
-                i == wvseg::kPresetCount - 1);
-            button->setProperty("wvPresetValue", percent);
-            m_presetGroup->addButton(button);
-            connect(button, &QPushButton::clicked, this, [this, percent] {
-                const int before = m_slider->value();
-                setPercent(percent); // also re-syncs the segmented state
-                // setValue() already requests the percent through the
-                // valueChanged path when the value actually changes; asking
-                // again would double the D-Bus traffic. Only the
-                // already-active preset (no valueChanged) needs this
-                // explicit re-assert against the effect.
-                if (percent == before && m_controller) {
-                    m_controller->requestVibrancePercent(percent);
-                }
-            });
-            trayPresets.append(button);
+        // Next to the title instead of spanning a card row.
+        m_enabledCheck->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        colorHeader->addWidget(m_enabledCheck, 0, Qt::AlignVCenter);
+        m_vibranceCard = createVibranceCard(m_pages, m_slider);
+        m_balanceCard = createBalanceCard(m_pages, m_redSlider, m_greenSlider, m_blueSlider);
+        colorLayout->addWidget(m_vibranceCard);
+        colorLayout->addWidget(m_balanceCard);
+        colorLayout->addStretch(1);
+        for (QSlider *slider : {m_redSlider, m_greenSlider, m_blueSlider}) {
+            connect(slider, &QSlider::valueChanged, this, &TrayWindow::pushRGBGains);
         }
-        int maxTrayPresetWidth = 0;
-        for (auto *b : trayPresets) {
-            maxTrayPresetWidth = qMax(maxTrayPresetWidth, b->sizeHint().width());
-        }
-        for (auto *b : trayPresets) {
-            b->setMinimumWidth(maxTrayPresetWidth);
-            presets->addWidget(b, 1);
-        }
-        vibranceLayout->addLayout(presets);
-        wvseg::syncPresetGroup(m_presetGroup, m_slider->value());
-        outerLayout->addWidget(vibranceGroup);
 
-        // Modern UI refinements: consistent margins and spacing
-        outerLayout->setContentsMargins(12, 12, 12, 12);
-        outerLayout->setSpacing(16);
+        // App profiles (the counterpart of vibrance-gui's per-game
+        // settings): matching windows override the global values. Add/edit
+        // opens its own window with the same cards as Global Color.
+        QVBoxLayout *profileLayout = addPage(
+            tr("App profiles"), tr("Matching windows use these values instead of the global ones."));
 
-        // Per-channel RGB gains (like the driver's color page). Percent
-        // values map to gain multipliers (100% = neutral 1.0).
-        auto *rgbGroup = new QGroupBox(tr("Channel gains (RGB)"), central);
-        // Flat & Airy: removing the group box border, adding consistent radius for modern UI
-        rgbGroup->setStyleSheet(QStringLiteral("QGroupBox { border: none; font-weight: bold; } QPushButton { border-radius: 4px; }"));
-        auto *rgbLayout = new QVBoxLayout(rgbGroup);
-        rgbLayout->setContentsMargins(0, 8, 0, 0);
-        rgbLayout->setSpacing(6);
-        struct ChannelSpec
-        {
-            const char *name;
-            QSlider *TrayWindow::*member;
-            QLabel *TrayWindow::*label;
-        };
-        const ChannelSpec channels[] = {
-            {"R", &TrayWindow::m_redSlider, &TrayWindow::m_redLabel},
-            {"G", &TrayWindow::m_greenSlider, &TrayWindow::m_greenLabel},
-            {"B", &TrayWindow::m_blueSlider, &TrayWindow::m_blueLabel},
-        };
-        for (const ChannelSpec &ch : channels) {
-            auto *row = new QHBoxLayout();
-            auto *name = new QLabel(QString::fromLatin1(ch.name), rgbGroup);
-            // Semantic colour comes from the application sheet, adapted to
-            // the current palette so it stays legible on light cards.
-            name->setProperty("wvChannel", QString::fromLatin1(ch.name));
-            auto *slider = new QSlider(Qt::Horizontal, rgbGroup);
-            slider->setRange(kRgbMinPercent, kMaxPercent);
-            slider->setValue(100);
-            slider->setProperty("wvChannel", QString::fromLatin1(ch.name));
-            auto *value = createSliderValueLabel(rgbGroup, kMaxPercent);
-            value->setText(QStringLiteral("100%"));
-            row->addWidget(name);
-            row->addWidget(slider, 1);
-            row->addWidget(value, 0, Qt::AlignVCenter);
-            row->addWidget(createResetButton(rgbGroup, slider, 100), 0, Qt::AlignVCenter);
-            rgbLayout->addLayout(row);
-            this->*(ch.member) = slider;
-            this->*(ch.label) = value;
-            connect(slider, &QSlider::valueChanged, this, [this, value](int percent) {
-                value->setText(QStringLiteral("%1%").arg(percent));
-                pushRGBGains();
-            });
-        }
-        auto *rgbReset = new QPushButton(tr("Reset RGB"), rgbGroup);
-        connect(rgbReset, &QPushButton::clicked, this, [this] {
-            const bool alreadyNeutral = m_redSlider->value() == 100
-                && m_greenSlider->value() == 100 && m_blueSlider->value() == 100;
-            setGains(100, 100, 100);
-            // As with the presets above: each changed slider already pushes
-            // its gain through valueChanged, so the explicit request is
-            // only needed when everything was already neutral.
-            if (alreadyNeutral && m_controller) {
-                m_controller->requestRGBGains(1.0, 1.0, 1.0);
-            }
-        });
-        rgbLayout->addWidget(rgbReset);
-        outerLayout->addWidget(rgbGroup);
-
-        // Per-app profiles (the counterpart of vibrance-gui's per-game
-        // settings): matching windows override the global vibrance — and can
-        // carry their own per-channel RGB gains. Add/edit opens its own
-        // window, mirroring the global controls.
-        m_profileGroup = new QGroupBox(tr("Per-app profiles"), m_sidePane);
-        // Flat & Airy: removing the group box border, adding consistent radius for modern UI
-        // Applying border radius to buttons and inputs within to match Plasma 6 style
-        m_profileGroup->setStyleSheet(QStringLiteral("QGroupBox { border: none; font-weight: bold; } QPushButton { border-radius: 4px; } QLineEdit { border-radius: 4px; } QComboBox { border-radius: 4px; }"));
-        auto *profileLayout = new QVBoxLayout(m_profileGroup);
-        profileLayout->setContentsMargins(0, 8, 0, 0);
-        profileLayout->setSpacing(8);
-
-        // Empty state: without a rule the pane used to be a large blank box.
-        // A stacked page explains what the pane is for and gives way to the
+        // Empty state: explains what the page is for and gives way to the
         // list as soon as the first profile arrives.
-        m_profileStack = new QStackedWidget(m_profileGroup);
-        auto *emptyPage = new QWidget(m_profileStack);
+        m_profileStack = new QStackedWidget(m_pages);
+        auto *emptyPage = createCard(m_profileStack);
         auto *emptyLayout = new QVBoxLayout(emptyPage);
         emptyLayout->setContentsMargins(16, 16, 16, 16);
         emptyLayout->addStretch(1);
         auto *emptyIcon = new QLabel(emptyPage);
-        QIcon folderIcon = QIcon::fromTheme(QStringLiteral("folder-open"));
-        if (folderIcon.isNull()) {
-            folderIcon = style()->standardIcon(QStyle::SP_DirOpenIcon);
-        }
-        // 48 logical pixels, rendered at the widget's device pixel ratio:
-        // a 1x pixmap would be upscaled and blurry on a 2x display.
-        const qreal emptyIconDpr = emptyIcon->devicePixelRatioF();
-        QPixmap folderPixmap = folderIcon.pixmap(qRound(48 * emptyIconDpr),
-                                                  qRound(48 * emptyIconDpr));
-        folderPixmap.setDevicePixelRatio(emptyIconDpr);
-        emptyIcon->setPixmap(folderPixmap);
-        emptyIcon->setAlignment(Qt::AlignCenter);
+        emptyIcon->setPixmap(QIcon::fromTheme(QStringLiteral("applications-all"),
+                                              style()->standardIcon(QStyle::SP_DirOpenIcon))
+                                 .pixmap(QSize(48, 48), devicePixelRatioF()));
         emptyLayout->addWidget(emptyIcon, 0, Qt::AlignHCenter);
-        auto *emptyTitle = new QLabel(tr("No profiles yet"), emptyPage);
-        QFont emptyTitleFont = emptyTitle->font();
-        emptyTitleFont.setBold(true);
-        emptyTitle->setFont(emptyTitleFont);
-        emptyTitle->setAlignment(Qt::AlignCenter);
-        emptyLayout->addWidget(emptyTitle, 0, Qt::AlignHCenter);
-        auto *emptyHint = new QLabel(
-            tr("Add an application below to give it its own vibrance and RGB gains."), emptyPage);
-        emptyHint->setProperty("wvHint", true);
+        emptyLayout->addWidget(createTitle(tr("No profiles yet"), emptyPage, 1.0), 0, Qt::AlignHCenter);
+        auto *emptyHint = createHint(
+            tr("Add an application below to give it its own vibrance and color balance."), emptyPage);
         emptyHint->setAlignment(Qt::AlignCenter);
-        emptyHint->setWordWrap(true);
-        emptyHint->setMinimumWidth(200); // Garante espaço, mas permite que o layout controle
-        emptyHint->setMaximumWidth(300); // Restringe a largura para não ficar muito estreito
-        emptyHint->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
-        emptyLayout->addWidget(emptyHint, 0, Qt::AlignHCenter);
+        emptyLayout->addWidget(emptyHint);
         emptyLayout->addStretch(1);
 
         m_profileList = new QListWidget(m_profileStack);
-        m_profileList->setMinimumWidth(280);
-        m_profileList->setToolTip(tr("Double-click a profile to edit it.\n"
-                                     "'app:' patterns match the Wayland app_id / X11 WM_CLASS,\n"
-                                     "'title:' patterns match the window caption; '*' and '?' are wildcards."));
+        m_profileList->setObjectName(QStringLiteral("wvProfiles"));
+        m_profileList->setItemDelegate(new ProfileDelegate(m_profileList));
+        m_profileList->setMouseTracking(true); // hover feedback: a click opens the row
+        m_profileList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_profileList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        m_profileList->setAccessibleName(tr("App profiles"));
+        m_profileList->installEventFilter(this);
         m_profileStack->addWidget(emptyPage);
         m_profileStack->addWidget(m_profileList);
         profileLayout->addWidget(m_profileStack, 1);
         updateProfileEmptyState();
 
         auto *profileButtons = new QHBoxLayout();
-        profileButtons->setContentsMargins(0, 4, 0, 0); // Add top margin to separate from list
-        profileButtons->setSpacing(10); // Aumenta o respiro entre botões
-
-        // Botões com ícones e estilo definido para garantir que pareçam botões
-        auto *addFocusedButton = new QPushButton(QIcon::fromTheme(QStringLiteral("search")), tr("From last focused…"), m_profileGroup);
-        auto *addButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), tr("Add…"), m_profileGroup);
-        auto *removeButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-remove")), tr("Remove"), m_profileGroup);
-
-        // Estilo moderno: background definido pela paleta, bordas suaves e padding
-        QString btnStyle = QStringLiteral("QPushButton { background: palette(button); border: 1px solid palette(mid); border-radius: 4px; padding: 5px 10px; } "
-                                          "QPushButton:hover { background: palette(midlight); }");
-        addFocusedButton->setStyleSheet(btnStyle);
-        addButton->setStyleSheet(btnStyle);
-        removeButton->setStyleSheet(btnStyle);
-
-        addFocusedButton->setToolTip(tr("Pre-fill the app ID of the window you focused before this one."));
-        profileButtons->addWidget(addFocusedButton);
-        profileButtons->addWidget(addButton);
-        profileButtons->addWidget(removeButton);
-        profileButtons->addStretch();
+        profileButtons->setSpacing(10);
+        m_addFocusedButton = new QPushButton(QIcon::fromTheme(QStringLiteral("window")),
+                                             tr("Add from last used window"), m_pages);
+        m_addFocusedButton->setToolTip(tr("Pre-fill the app ID of the window you focused before this one."));
+        m_addButton = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), tr("Add app…"), m_pages);
+        profileButtons->addWidget(m_addFocusedButton);
+        profileButtons->addWidget(m_addButton);
+        profileButtons->addStretch(1);
         profileLayout->addLayout(profileButtons);
-        sideLayout->addWidget(m_profileGroup, 1);
 
         // A dialog pushes its values through applyRequested(): the Apply
         // button emits it directly, and OK emits it after asking, when
@@ -1554,13 +1631,16 @@ public:
                 lastApplied = dialog.prefixedPattern();
                 dialog.setAppliedOnce(true);
             });
+            QObject::connect(&dialog, &ProfileDialog::removeRequested, &dialog, [controller, &lastApplied] {
+                controller->requestRemoveAppRule(lastApplied);
+            });
             dialog.exec();
         };
 
-        connect(addButton, &QPushButton::clicked, this, [openProfileDialog] {
+        connect(m_addButton, &QPushButton::clicked, this, [openProfileDialog] {
             openProfileDialog(ProfileValues(), false);
         });
-        connect(addFocusedButton, &QPushButton::clicked, this, [controller, this, openProfileDialog] {
+        connect(m_addFocusedButton, &QPushButton::clicked, this, [controller, this, openProfileDialog] {
             // The controller may deliver the reply after this window is gone;
             // QPointer makes the late callback a no-op instead of a UAF.
             QPointer<TrayWindow> self(this);
@@ -1576,42 +1656,43 @@ public:
                 openProfileDialog(initial, false);
             });
         });
-        connect(removeButton, &QPushButton::clicked, this, [controller, this] {
-            const QString pattern = currentProfilePattern();
-            if (!pattern.isEmpty()) {
-                controller->requestRemoveAppRule(pattern);
-            }
-        });
-        connect(m_profileList, &QListWidget::itemDoubleClicked, this, [openProfileDialog](QListWidgetItem *item) {
+        m_openProfile = [openProfileDialog](const QListWidgetItem *item) {
             ProfileValues values;
             if (item && parseProfileEntry(item->data(Qt::UserRole).toString(), values)) {
                 openProfileDialog(values, true);
             }
-        });
+        };
+        // itemClicked plus Enter in eventFilter(), not itemActivated: that
+        // one fires on a single or a double click depending on the Plasma
+        // setting, which would open the editor twice.
+        connect(m_profileList, &QListWidget::itemClicked, this,
+                [this](QListWidgetItem *item) { m_openProfile(item); });
         connect(controller, &VibranceController::appRulesFromEffect, this, [this](const QStringList &entries) {
             rebuildProfileList(entries);
         });
         // Profiles only exist on the newer effect build; an older one answers
-        // UnknownMethod and we hide the group instead of faking success.
+        // UnknownMethod and we hide the page instead of faking success.
         connect(controller, &VibranceController::profilesSupportChanged, this, [this](bool supported) {
-            m_sidePane->setVisible(supported);
+            setProfilesPageVisible(supported);
         });
-        m_sidePane->setVisible(controller->profilesSupported());
+        setProfilesPageVisible(controller->profilesSupported());
 
         // Configurable global hotkey (KGlobalAccel: persisted by the KDE
         // daemon, editable here and in System Settings → Shortcuts).
-        auto *hotkeyGroup = new QGroupBox(tr("Global hotkey"), central);
-        // Flat & Airy: removing the group box border, adding consistent radius for modern UI
-        hotkeyGroup->setStyleSheet(QStringLiteral("QGroupBox { border: none; font-weight: bold; } QPushButton { border-radius: 4px; } QKeySequenceEdit { border-radius: 4px; }"));
-        auto *hotkeyLayout = new QVBoxLayout(hotkeyGroup);
+        QVBoxLayout *settingsLayout = addPage(tr("Settings"), QString());
+        auto *hotkeyCard = createCard(m_pages);
+        auto *hotkeyLayout = new QVBoxLayout(hotkeyCard);
+        hotkeyLayout->setContentsMargins(16, 12, 16, 12);
         hotkeyLayout->setSpacing(8);
+        hotkeyLayout->addWidget(createTitle(tr("Global hotkey"), hotkeyCard, 1.1));
         auto *hotkeyRow = new QHBoxLayout();
-        m_shortcutEdit = new QKeySequenceEdit(hotkeyGroup);
+        m_shortcutEdit = new QKeySequenceEdit(hotkeyCard);
+        m_shortcutEdit->setAccessibleName(tr("Global hotkey"));
         m_shortcutEdit->setKeySequence(controller->toggleShortcut());
         // Compact icon action: the text button was wider than the shortcut
         // field needs. Falls back to a glyph when the icon theme has no
         // "edit-clear", so this never depends on an external asset.
-        auto *clearButton = new QToolButton(hotkeyGroup);
+        auto *clearButton = new QToolButton(hotkeyCard);
         clearButton->setProperty("wvClear", true);
         clearButton->setCursor(Qt::PointingHandCursor);
         clearButton->setToolTip(tr("Clear the global hotkey"));
@@ -1625,9 +1706,9 @@ public:
         hotkeyRow->addWidget(m_shortcutEdit, 1);
         hotkeyRow->addWidget(clearButton, 0, Qt::AlignVCenter);
         hotkeyLayout->addLayout(hotkeyRow);
-        m_shortcutInfo = new QLabel(hotkeyGroup);
+        m_shortcutInfo = createHint(QString(), hotkeyCard);
         hotkeyLayout->addWidget(m_shortcutInfo);
-        outerLayout->addWidget(hotkeyGroup);
+        settingsLayout->addWidget(hotkeyCard);
 
         auto updateConflictLabel = [this](const QKeySequence &seq) {
             if (seq.isEmpty()) {
@@ -1683,30 +1764,23 @@ public:
                     VibranceController::saveToggleShortcut(seq);
                 });
 
-        m_loadButton = new QPushButton(tr("Load effect into KWin"), central);
-        connect(m_loadButton, &QPushButton::clicked, this, [controller] { controller->ensureEffectLoaded(); });
-        outerLayout->addWidget(m_loadButton);
-
         // Behaviour settings — one switch per option, like Enabled. The
         // switch subclass keeps the QCheckBox semantics (role, Space), so
         // the existing toggled() wiring below is unchanged.
-        auto *behaviourGroup = new QGroupBox(tr("Behaviour"), central);
-        // Flat & Airy: removing the group box border, adding consistent radius for modern UI
-        behaviourGroup->setStyleSheet(QStringLiteral("QGroupBox { border: none; font-weight: bold; } QComboBox { border-radius: 4px; }"));
-        auto *behaviourLayout = new QVBoxLayout(behaviourGroup);
-        // Roomier than the other cards' 6 px: switch rows are a single
-        // text line tall, so 4 px read as crowded. 8 px keeps the window
-        // inside a 1366x768 work area with every row visible.
-        behaviourLayout->setSpacing(8);
-        m_startHiddenCheck = new wvswitch::Switch(tr("Open directly to the tray on startup"), behaviourGroup);
+        auto *behaviourCard = createCard(m_pages);
+        auto *behaviourLayout = new QVBoxLayout(behaviourCard);
+        behaviourLayout->setContentsMargins(16, 12, 16, 12);
+        behaviourLayout->setSpacing(12);
+        behaviourLayout->addWidget(createTitle(tr("Behaviour"), behaviourCard, 1.1));
+        m_startHiddenCheck = new wvswitch::Switch(tr("Open directly to the tray on startup"), behaviourCard);
         m_startHiddenCheck->setChecked(storedStartHidden());
-        m_autostartCheck = new wvswitch::Switch(tr("Start with Plasma (autostart)"), behaviourGroup);
+        m_autostartCheck = new wvswitch::Switch(tr("Start with Plasma (autostart)"), behaviourCard);
         m_autostartCheck->setChecked(autostartEnabled());
-        m_primaryOnlyCheck = new wvswitch::Switch(tr("Only affect the primary monitor"), behaviourGroup);
+        m_primaryOnlyCheck = new wvswitch::Switch(tr("Only affect the primary monitor"), behaviourCard);
         // Monitor picker: always visible (when the loaded effect supports
         // choosing the output) but disabled while "primary monitor" mode
         // is off, so toggling the switch never makes the card jump.
-        m_primaryOutputRow = new QWidget(behaviourGroup);
+        m_primaryOutputRow = new QWidget(behaviourCard);
         auto *outputRowLayout = new QHBoxLayout(m_primaryOutputRow);
         // Align with the switch rows above: the label starts where the
         // switch text starts (its 4 px focus-ring inset) and the combo
@@ -1724,7 +1798,8 @@ public:
         behaviourLayout->addWidget(m_autostartCheck);
         behaviourLayout->addWidget(m_primaryOnlyCheck);
         behaviourLayout->addWidget(m_primaryOutputRow);
-        outerLayout->addWidget(behaviourGroup);
+        settingsLayout->addWidget(behaviourCard);
+        settingsLayout->addStretch(1);
 
         connect(m_startHiddenCheck, &QCheckBox::toggled, this, [](bool hidden) {
             saveStartHidden(hidden);
@@ -1776,12 +1851,10 @@ public:
         });
 
         setCentralWidget(central);
-        resize(800, 640);
+        resize(sizeHint().expandedTo(QSize(780, 520)));
+        m_nav->setCurrentRow(ColorPage);
 
         connect(m_slider, &QSlider::valueChanged, this, [controller, this](int percent) {
-            updateValueLabel(percent);
-            // Dragging to (or past) a preset must select/clear the segment.
-            wvseg::syncPresetGroup(m_presetGroup, percent);
             if (!m_updatingFromEffect) {
                 controller->requestVibrancePercent(percent);
             }
@@ -1809,25 +1882,17 @@ public:
             m_updatingRGB = false;
         });
         connect(controller, &VibranceController::availableChanged, this, [this](bool available) {
-            m_statusLabel->setText(available ? tr("Connected to the Way Vibrance effect.")
-                                             : tr("The effect is not loaded in KWin."));
-            setEffectControlsEnabled(available);
-            m_loadButton->setVisible(!available);
+            showEffectState(available);
         });
 
         connect(controller, &VibranceController::effectLoadRefused, this, [this] {
-            m_statusLabel->setText(tr("KWin refused to load the effect. After a KWin update, install the matching "
+            m_noticeLabel->setText(tr("KWin refused to load the effect. After a KWin update, install the matching "
                                       "Way Vibrance package (or rebuild it), then log out and back in. "
                                       "OpenGL compositing is required."));
         });
 
         m_controller = controller;
-        const bool available = controller->effectAvailable();
-        m_statusLabel->setText(available
-                                  ? tr("Connected to the Way Vibrance effect.")
-                                  : tr("The effect is not loaded in KWin."));
-        setEffectControlsEnabled(available);
-        m_loadButton->setVisible(!available);
+        showEffectState(controller->effectAvailable());
 
         // Sync every control with the effect's real state now that all of
         // our connections exist (earlier state pushes may have gone unheard).
@@ -1848,36 +1913,156 @@ protected:
         return QMainWindow::event(event);
     }
 
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        // Keyboard access to what a click (open) and the editor's "Remove
+        // profile" button do.
+        if (watched == m_profileList && event->type() == QEvent::KeyPress) {
+            const int key = static_cast<QKeyEvent *>(event)->key();
+            if ((key == Qt::Key_Return || key == Qt::Key_Enter) && m_profileList->currentItem()) {
+                m_openProfile(m_profileList->currentItem());
+                return true;
+            }
+            if (key == Qt::Key_Delete) {
+                const QString pattern = currentProfilePattern();
+                if (!pattern.isEmpty()) {
+                    m_controller->requestRemoveAppRule(pattern);
+                }
+                return true;
+            }
+        }
+        return QMainWindow::eventFilter(watched, event);
+    }
+
 private:
+    /** Sidebar rows and stacked pages share this order. */
+    enum Page { ColorPage, ProfilesPage, SettingsPage };
+
+    QWidget *createSidebar(QWidget *parent)
+    {
+        auto *sidebar = new QWidget(parent);
+        sidebar->setObjectName(QStringLiteral("wvSidebar"));
+        sidebar->setAttribute(Qt::WA_StyledBackground);
+        auto *layout = new QVBoxLayout(sidebar);
+        layout->setContentsMargins(8, 10, 8, 8);
+        layout->setSpacing(6);
+
+        m_nav = new NavList(sidebar);
+        m_nav->setAccessibleName(tr("Sections"));
+        new QListWidgetItem(QIcon::fromTheme(QStringLiteral("preferences-desktop-color")),
+                            tr("Global Color"), m_nav);
+        new QListWidgetItem(QIcon::fromTheme(QStringLiteral("applications-all")),
+                            tr("App profiles"), m_nav);
+        new QListWidgetItem(QIcon::fromTheme(QStringLiteral("configure")), tr("Settings"), m_nav);
+        layout->addWidget(m_nav, 1, Qt::AlignHCenter);
+
+        auto *line = new QFrame(sidebar);
+        line->setProperty("wvLine", true);
+        line->setFixedHeight(1);
+        layout->addWidget(line);
+
+        // About and update checking (the tray context menu exposes the same
+        // two actions when the window is hidden).
+        auto *menuButton = new QToolButton(sidebar);
+        menuButton->setProperty("wvClear", true);
+        menuButton->setCursor(Qt::PointingHandCursor);
+        menuButton->setPopupMode(QToolButton::InstantPopup);
+        menuButton->setToolTip(tr("Menu"));
+        menuButton->setAccessibleName(tr("Menu"));
+        const QIcon menuIcon = QIcon::fromTheme(QStringLiteral("application-menu"));
+        if (menuIcon.isNull()) {
+            menuButton->setText(QStringLiteral("☰"));
+        } else {
+            menuButton->setIcon(menuIcon);
+        }
+        auto *menu = new QMenu(menuButton);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("help-about")),
+                        tr("About Way Vibrance"), this, &TrayWindow::showAbout);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("system-software-update")),
+                        tr("Check for Updates…"), this, &TrayWindow::checkForUpdates);
+        menuButton->setMenu(menu);
+
+        m_statusDot = new QLabel(QStringLiteral("●"), sidebar);
+        m_statusLabel = new QLabel(sidebar);
+        auto *footer = new QHBoxLayout();
+        footer->setContentsMargins(8, 0, 0, 0);
+        footer->setSpacing(6);
+        footer->addWidget(m_statusDot);
+        footer->addWidget(m_statusLabel, 1);
+        footer->addWidget(menuButton);
+        layout->addLayout(footer);
+        return sidebar;
+    }
+
+    /** Adds a titled page; @p header receives the title row when asked for. */
+    QVBoxLayout *addPage(const QString &title, const QString &description,
+                         QHBoxLayout **header = nullptr)
+    {
+        auto *page = new QWidget(m_pages);
+        auto *layout = new QVBoxLayout(page);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(16);
+        auto *titleRow = new QHBoxLayout();
+        titleRow->setSpacing(12);
+        auto *titles = new QVBoxLayout();
+        titles->setSpacing(2);
+        titles->addWidget(createTitle(title, page, 1.5));
+        if (!description.isEmpty()) {
+            titles->addWidget(createHint(description, page));
+        }
+        titleRow->addLayout(titles, 1);
+        layout->addLayout(titleRow);
+        if (header) {
+            *header = titleRow;
+        }
+        m_pages->addWidget(page);
+        return layout;
+    }
+
+    void setProfilesPageVisible(bool visible)
+    {
+        if (!visible && m_nav->currentRow() == ProfilesPage) {
+            m_nav->setCurrentRow(ColorPage);
+        }
+        m_nav->item(ProfilesPage)->setHidden(!visible);
+    }
+
+    void showEffectState(bool available)
+    {
+        m_statusLabel->setText(available ? tr("Effect active") : tr("Effect not loaded"));
+        m_statusDot->setProperty("wvState", available ? QStringLiteral("ok") : QStringLiteral("off"));
+        // The sheet selects on that property, which needs a new polish.
+        m_statusDot->style()->unpolish(m_statusDot);
+        m_statusDot->style()->polish(m_statusDot);
+        m_noticeLabel->setText(tr("The effect is not loaded in KWin."));
+        m_effectNotice->setVisible(!available);
+        setEffectControlsEnabled(available);
+    }
+
     void updateProfileEmptyState()
     {
         if (!m_profileStack) {
             return;
         }
         m_profileStack->setCurrentIndex(m_profileList->count() == 0 ? 0 : 1);
+        m_nav->item(ProfilesPage)->setData(NavDelegate::CountRole, m_profileList->count());
     }
 
     void setEffectControlsEnabled(bool enabled)
     {
-        m_slider->setEnabled(enabled);
         m_enabledCheck->setEnabled(enabled);
-        m_redSlider->setEnabled(enabled);
-        m_greenSlider->setEnabled(enabled);
-        m_blueSlider->setEnabled(enabled);
+        m_vibranceCard->setEnabled(enabled);
+        m_balanceCard->setEnabled(enabled);
         m_primaryOnlyCheck->setEnabled(enabled);
         m_primaryOutputRow->setEnabled(enabled && m_primaryOnlyCheck->isChecked());
-        m_profileGroup->setEnabled(enabled);
+        m_profileList->setEnabled(enabled);
+        m_addFocusedButton->setEnabled(enabled);
+        m_addButton->setEnabled(enabled);
     }
 
     void setPercent(int percent)
     {
-        percent = qBound(kMinPercent, percent, kMaxPercent);
-        m_slider->setValue(percent);
-        updateValueLabel(percent);
-        // Called both by preset clicks and by effect-state pushes. Syncing
-        // here covers the "clicked the already-active preset" case, where
-        // setValue() emits nothing at all.
-        wvseg::syncPresetGroup(m_presetGroup, percent);
+        m_slider->setValue(qBound(kMinPercent, percent, kMaxPercent));
     }
 
     void setGains(int red, int green, int blue)
@@ -1895,11 +2080,6 @@ private:
         m_controller->requestRGBGains(m_redSlider->value() / 100.0,
                                       m_greenSlider->value() / 100.0,
                                       m_blueSlider->value() / 100.0);
-    }
-
-    void updateValueLabel(int percent)
-    {
-        m_valueLabel->setText(QStringLiteral("%1%").arg(percent));
     }
 
     // The picker row stays put (no layout jump when the switch flips):
@@ -1927,22 +2107,33 @@ private:
             }
             // The custom display name wins over the derived friendly one;
             // it is cosmetic — matching always keeps using the pattern.
-            QString text = QStringLiteral("%1 — %2%")
-                               .arg(values.displayName.isEmpty() ? friendlyAppName(values.prefixedPattern)
-                                                                 : values.displayName)
-                               .arg(values.vibrancePercent);
-            if (values.hasGains) {
-                text += QStringLiteral("  [+RGB %1/%2/%3]")
-                            .arg(values.redPercent)
-                            .arg(values.greenPercent)
-                            .arg(values.bluePercent);
+            const QString name = values.displayName.isEmpty()
+                ? friendlyAppName(values.prefixedPattern)
+                : values.displayName;
+            QString detail = values.prefixedPattern;
+            if (detail.startsWith(QLatin1String("app:"))) {
+                detail.remove(0, 4);
             }
-            auto *item = new QListWidgetItem(text, m_profileList);
+            if (values.hasGains) {
+                detail = tr("%1, RGB %2/%3/%4")
+                             .arg(detail, QString::number(values.redPercent),
+                                  QString::number(values.greenPercent),
+                                  QString::number(values.bluePercent));
+            }
+            // The text is what a screen reader announces; the delegate paints
+            // the row from the separate roles.
+            auto *item = new QListWidgetItem(
+                QStringLiteral("%1, %2%, %3").arg(name, QString::number(values.vibrancePercent), detail),
+                m_profileList);
+            item->setIcon(profileIcon(values.prefixedPattern));
+            item->setData(ProfileDelegate::NameRole, name);
+            item->setData(ProfileDelegate::DetailRole, detail);
+            item->setData(ProfileDelegate::PercentRole, values.vibrancePercent);
             // Rows are bound to their own serialized entry: unparseable
             // entries are skipped above, so indexing m_profileEntries by row
             // would shift every later profile once one is rejected.
             item->setData(Qt::UserRole, entry);
-            item->setToolTip(QStringLiteral("%1\n%2").arg(values.prefixedPattern, entry));
+            item->setToolTip(tr("Click to edit. Press Delete to remove."));
         }
         if (previousRow >= 0 && previousRow < m_profileList->count()) {
             m_profileList->setCurrentRow(previousRow);
@@ -1968,9 +2159,15 @@ private:
     QSlider *m_redSlider = nullptr;
     QSlider *m_greenSlider = nullptr;
     QSlider *m_blueSlider = nullptr;
-    QGroupBox *m_profileGroup = nullptr;
-    QButtonGroup *m_presetGroup = nullptr;
-    QWidget *m_sidePane = nullptr;
+    NavList *m_nav = nullptr;
+    QStackedWidget *m_pages = nullptr;
+    QFrame *m_effectNotice = nullptr;
+    QLabel *m_noticeLabel = nullptr;
+    QFrame *m_vibranceCard = nullptr;
+    QFrame *m_balanceCard = nullptr;
+    QPushButton *m_addFocusedButton = nullptr;
+    QPushButton *m_addButton = nullptr;
+    std::function<void(const QListWidgetItem *)> m_openProfile;
     QStackedWidget *m_profileStack = nullptr;
     QListWidget *m_profileList = nullptr;
     QStringList m_profileEntries;
@@ -2116,10 +2313,7 @@ Q_SIGNALS:
     void autostartChanged(bool enabled);
 
 private:
-    QLabel *m_valueLabel = nullptr;
-    QLabel *m_redLabel = nullptr;
-    QLabel *m_greenLabel = nullptr;
-    QLabel *m_blueLabel = nullptr;
+    QLabel *m_statusDot = nullptr;
     QLabel *m_statusLabel = nullptr;
     wvswitch::Switch *m_enabledCheck = nullptr;
     wvswitch::Switch *m_startHiddenCheck = nullptr;
@@ -2127,7 +2321,6 @@ private:
     wvswitch::Switch *m_primaryOnlyCheck = nullptr;
     QWidget *m_primaryOutputRow = nullptr;
     QComboBox *m_primaryOutputCombo = nullptr;
-    QPushButton *m_loadButton = nullptr;
     QKeySequenceEdit *m_shortcutEdit = nullptr;
     QLabel *m_shortcutInfo = nullptr;
     bool m_updatingFromEffect = false;
@@ -2282,7 +2475,7 @@ int main(int argc, char *argv[])
     enabledAction->setEnabled(controller.effectAvailable());
 
     menu->addSeparator();
-    for (int percent : wvseg::kPresetValues) {
+    for (int percent : wvslider::kPresetValues) {
         auto *action = menu->addAction(QObject::tr("Set %1%").arg(percent));
         QObject::connect(action, &QAction::triggered, &controller, [percent, &controller] {
             controller.ensureEffectLoaded();

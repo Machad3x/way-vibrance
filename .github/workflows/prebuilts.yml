@@ -34,8 +34,8 @@ jobs:
     # equivalence vs the frozen regex reference + budget ceilings), the
     # circular slider reset button (real widget, click semantics), the
     # palette-derived stylesheet (theme awareness, contrast, no external
-    # resources), the segmented preset control (exclusive/no-selection
-    # semantics), the on/off switch (checkable semantics, keyboard, focus,
+    # resources), the painted sliders (spectrum order, pointer and keyboard
+    # mapping), the on/off switch (checkable semantics, keyboard, focus,
     # palette) and the update checker's version ordering. Must pass before
     # the packaging matrix is worth its artifacts.
     runs-on: ubuntu-latest
@@ -69,19 +69,20 @@ jobs:
           QT_QPA_PLATFORM=offscreen ./reset_button_test
       - name: Build and run theme-style test
         # The application sheet is generated from the live QPalette; this
-        # guards light/dark awareness, WCAG AA contrast on cards, the channel
-        # colours and the "colours only, no url()/image()" rule. Qt6Gui only.
+        # guards light/dark awareness, WCAG AA contrast on cards and the sidebar,
+        # the channel colours and the "colours only, no url()/image()" rule. Qt6Gui only.
         run: |
           g++ -O1 -std=c++20 -fPIC tests/theme_style_test.cpp -Itray \
             $(pkg-config --cflags --libs Qt6Gui) -o theme_style_test
           ./theme_style_test
-      - name: Build and run preset-segment test
-        # Real QButtonGroup + QSlider: exactly one checked segment for a
-        # preset, none for a custom value, exclusivity restored afterwards.
+      - name: Build and run slider test
+        # Real widgets: the vibrance groove keeps the spectrum's order, a
+        # press maps to the value under the pointer and the percentage box
+        # stays in sync.
         run: |
-          g++ -O1 -std=c++20 -fPIC tests/preset_segment_test.cpp -Itray \
-            $(pkg-config --cflags --libs Qt6Widgets) -o preset_segment_test
-          QT_QPA_PLATFORM=offscreen ./preset_segment_test
+          g++ -O1 -std=c++20 -fPIC tests/slider_widget_test.cpp -Itray \
+            $(pkg-config --cflags --libs Qt6Widgets) -o slider_widget_test
+          QT_QPA_PLATFORM=offscreen ./slider_widget_test
       - name: Build and run switch test
         # The on/off switch is still a QCheckBox (role, text, Space), but
         # paints its own track: this guards the whole-row hit target,

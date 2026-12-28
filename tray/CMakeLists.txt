@@ -5,6 +5,8 @@
 add_executable(wayvibrance-tray
     main.cpp
     resetbutton_p.h
+    sliders_p.h
+    switch_p.h
 )
 
 # common_limits.h lives at the repo root, not beside these sources.

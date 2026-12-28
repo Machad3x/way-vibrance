@@ -69,28 +69,32 @@ no segundo monitor mantêm o visual.
   "Dolphin" automaticamente; sua string sobrescreve). O casamento usa
   sempre o padrão.
 - **Bandeja**: as consultas de estado são assíncronas com timeout limitado — um
-  compositor ocupado ou travado não consegue congelar a UI; lista com nomes
-  amigáveis e selo `[+RGB …]`; *Da última
-  janela usada…* pré-preenche o app_id da última janela usada — dois cliques para
-  cadastrar um jogo; duplo clique abre a janela de edição (sliders + presets
-  0/25/50/75/100/125/150/175/200% + *Redefinir RGB*); cada porcentagem tem um pequeno botão
-  circular **↺** que restaura só aquele slider ao padrão (100%) — vibrância
-  global, cada canal RGB e cada slider do editor de perfis; **Aplicar** grava
-  ao vivo, **OK** fecha
-  (confirmando pendências; perfil novo nunca aplicado é salvo em silêncio);
-  o diálogo esconde o que o build do efeito em execução não suporta. A janela
-  usa cartões derivados do tema (cores vêm do `QPalette` ativo, então temas
-  claro/escuro e trocas ao vivo são acompanhados) e o painel de perfis mostra
-  um estado vazio curto até existir a primeira regra. As linhas R/G/B usam
-  cores semânticas de canal (aproximadas do foreground até atingirem WCAG AA
-  no cartão, então continuam legíveis em temas claros); os presets formam um
-  controle segmentado com exatamente um segmento ativo enquanto o valor é um
-  preset; o *Limpar* do campo de hotkey é uma ação compacta com ícone.
-  *Ativado* e cada opção de *Comportamento* são chaves liga/desliga desenhadas
-  com a mesma paleta: a linha inteira é a área de clique, Espaço e Enter
-  alternam, o foco é um anel visível que não desloca o layout e uma chave
-  desabilitada escurece sem esconder o botão. Não há animação, logo não há
-  laço de repintura nem movimento a suprimir.
+  compositor ocupado ou travado não consegue congelar a UI. A página *Perfis
+  por aplicativo* lista cada perfil com o ícone do app, o nome, o padrão (mais
+  os ganhos RGB, quando houver) e a vibrância. *Adicionar da última janela
+  usada* pré-preenche o app_id dessa janela (dois cliques para cadastrar um
+  jogo); um clique ou Enter abre o editor, e Delete remove o perfil
+  selecionado. O editor tem os mesmos cartões de *Cor global*: **Aplicar**
+  grava ao vivo, **OK** fecha (confirmando se houver algo não aplicado; um
+  perfil novo nunca aplicado é salvo em silêncio) e **Remover perfil** apaga um
+  perfil existente. Ele esconde o que o build do efeito em execução não
+  suporta.
+- **Controles deslizantes**: o trilho da vibrância percorre o espectro em ordem
+  (do vermelho ao violeta) e parte do cinza em 0%, com o trecho depois do
+  botão esmaecido. Arraste, clique em uma das marcas (0/50/100/150/200%),
+  digite a porcentagem ou use as setas (1%) e Page Up/Down (25%). Os controles
+  de *Equilíbrio de cores* se preenchem a partir do meio neutro (100%), então
+  um canal intocado não mostra preenchimento. Cada valor tem um pequeno botão
+  circular **↺** que aparece quando ele difere de 100% e restaura só esse
+  valor; *Redefinir* restaura os três canais.
+- **Aparência**: cartões, barra lateral e controles tiram as cores do
+  `QPalette` ativo, então temas claro/escuro e trocas ao vivo são
+  acompanhados. As cores de canal se aproximam do foreground até atingirem
+  WCAG AA no cartão. *Ativado* e cada opção de *Comportamento* são chaves
+  liga/desliga: a linha inteira é a área de clique, Espaço e Enter alternam, o
+  foco é um anel visível que não desloca o layout e uma chave desabilitada
+  escurece sem esconder o botão. Não há animação, logo não há laço de
+  repintura nem movimento a suprimir.
 - **Persistência**: `[Effect-wayvibrance][WayVibranceAppRules]` no `kwinrc`.
 - **Limites** (contenção de DoS local): no máximo 64 perfis, padrão com até
   128 caracteres, nome de exibição com até 64; efeito, diálogo do tray e
@@ -122,6 +126,8 @@ no segundo monitor mantêm o visual.
 
 ## Hotkey & configurações de comportamento
 
+Ambas ficam na página *Configurações* da janela.
+
 - **Hotkey global**: sem vínculo padrão (não brigamos com os atalhos do
   Plasma). Clique no campo *Atalho global* e digite a combinação — aplicada e
   persistida na hora (em `wayvibrancerc`, re-registrada no KGlobalAccel a
@@ -139,7 +145,7 @@ no segundo monitor mantêm o visual.
 
 ## Menu, Sobre e verificação de atualizações
 
-A janela da bandeja tem uma entrada **Menu** com duas ações (também no menu do
+O botão **☰** no rodapé da barra lateral tem duas ações (também no menu do
 ícone da bandeja, então funcionam com a janela oculta):
 
 - **Sobre o Way Vibrance** — uma janela pequena com o propósito do projeto, a
@@ -237,7 +243,7 @@ Instalações via pacote se desfazem pelo gerenciador de pacotes.
 | Ajuste ao vivo | driver API | D-Bus `org.wayvibrance` | ✅ |
 | Persistência | registro | `kwinrc` | ✅ |
 | Bandeja + autostart | ✅ | ✅ | ✅ |
-| Presets | perfis | 0/25/50/75/100/125/150/175/200% | ✅ |
+| Presets | perfis | menu da bandeja, 0/25/50/75/100/125/150/175/200% | ✅ |
 | Hotkey para alternar | ✅ | KGlobalAccel, tecla configurável | ✅ |
 | Afetar só um monitor | — (via perfis) | modo "monitor primário" (saída escolhida) | ✅ |
 | Perfis automáticos por app/jogo | ✅ (foco de janela) | regras por janela (`app:`/`title:` glob) — vale até sem foco | ✅ |
@@ -273,7 +279,7 @@ Instalações via pacote se desfazem pelo gerenciador de pacotes.
 
 Tudo roda em **espaço de usuário**:
 - sem daemons, sem módulos de kernel, sem telemetria;
-- sem acesso à rede por padrão: a única requisição é a **Menu → Verificar
+- sem acesso à rede por padrão: a única requisição é **menu ☰ → Verificar
   atualizações**, disparada por você, que consulta `api.github.com` pela tag
   da release mais recente e envia apenas um `User-Agent` genérico (sem
   identificadores, sem dados de uso, sem polling em segundo plano);

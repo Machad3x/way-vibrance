@@ -24,16 +24,8 @@
         <translation>só visual: a correspondência usa o padrão</translation>
     </message>
     <message>
-        <source>Vibrance of matching windows</source>
-        <translation>Vibrância das janelas correspondentes</translation>
-    </message>
-    <message>
-        <source>Channel gains (these windows only)</source>
-        <translation>Ganhos por canal (só nestas janelas)</translation>
-    </message>
-    <message>
-        <source>Reset RGB</source>
-        <translation>Redefinir RGB</translation>
+        <source>Remove profile</source>
+        <translation>Remover perfil</translation>
     </message>
     <message>
         <source>Apply changes?</source>
@@ -49,6 +41,34 @@
     <message>
         <source>Toggle Way Vibrance</source>
         <translation>Ativar/desativar o Way Vibrance</translation>
+    </message>
+    <message>
+        <source>Vibrance</source>
+        <translation>Vibrância</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Redefinir</translation>
+    </message>
+    <message>
+        <source>Reset all three channels to 100%</source>
+        <translation>Redefinir os três canais para 100%</translation>
+    </message>
+    <message>
+        <source>Color balance</source>
+        <translation>Equilíbrio de cores</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Vermelho</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Verde</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Azul</translation>
     </message>
     <message>
         <source>System-wide vibrance and per-channel RGB control for KDE Plasma on Wayland</source>
@@ -98,10 +118,6 @@
         <translation>Way Vibrance</translation>
     </message>
     <message>
-        <source>&amp;Menu</source>
-        <translation>&amp;Menu</translation>
-    </message>
-    <message>
         <source>About Way Vibrance</source>
         <translation>Sobre o Way Vibrance</translation>
     </message>
@@ -110,52 +126,12 @@
         <translation>Verificar atualizações…</translation>
     </message>
     <message>
-        <source>Vibrance</source>
-        <translation>Vibrância</translation>
-    </message>
-    <message>
         <source>Enabled</source>
         <translation>Ativado</translation>
     </message>
     <message>
-        <source>Channel gains (RGB)</source>
-        <translation>Ganhos por canal (RGB)</translation>
-    </message>
-    <message>
-        <source>Reset RGB</source>
-        <translation>Redefinir RGB</translation>
-    </message>
-    <message>
-        <source>Per-app profiles</source>
-        <translation>Perfis por aplicativo</translation>
-    </message>
-    <message>
         <source>No profiles yet</source>
         <translation>Nenhum perfil ainda</translation>
-    </message>
-    <message>
-        <source>Add an application below to give it its own vibrance and RGB gains.</source>
-        <translation>Adicione um aplicativo abaixo para dar a ele vibrância e ganhos RGB próprios.</translation>
-    </message>
-    <message>
-        <source>Double-click a profile to edit it.
-&apos;app:&apos; patterns match the Wayland app_id / X11 WM_CLASS,
-&apos;title:&apos; patterns match the window caption; &apos;*&apos; and &apos;?&apos; are wildcards.</source>
-        <translation>Clique duas vezes em um perfil para editá-lo.
-Padrões &apos;app:&apos; comparam o app_id do Wayland / WM_CLASS do X11,
-padrões &apos;title:&apos; comparam o título da janela; &apos;*&apos; e &apos;?&apos; são curingas.</translation>
-    </message>
-    <message>
-        <source>From last focused…</source>
-        <translation>Da última janela usada…</translation>
-    </message>
-    <message>
-        <source>Add…</source>
-        <translation>Adicionar…</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Remover</translation>
     </message>
     <message>
         <source>Pre-fill the app ID of the window you focused before this one.</source>
@@ -214,16 +190,68 @@ padrões &apos;title:&apos; comparam o título da janela; &apos;*&apos; e &apos;
         <translation>Automático (primeira saída)</translation>
     </message>
     <message>
-        <source>Connected to the Way Vibrance effect.</source>
-        <translation>Conectado ao efeito Way Vibrance.</translation>
-    </message>
-    <message>
         <source>The effect is not loaded in KWin.</source>
         <translation>O efeito não está carregado no KWin.</translation>
     </message>
     <message>
         <source>KWin refused to load the effect. After a KWin update, install the matching Way Vibrance package (or rebuild it), then log out and back in. OpenGL compositing is required.</source>
         <translation>O KWin recusou carregar o efeito. Depois de uma atualização do KWin, instale o pacote correspondente do Way Vibrance (ou recompile), encerre a sessão e entre de novo. É necessária a composição OpenGL.</translation>
+    </message>
+    <message>
+        <source>Global Color</source>
+        <translation>Cor global</translation>
+    </message>
+    <message>
+        <source>Applies to every window without its own profile.</source>
+        <translation>Vale para todas as janelas sem perfil próprio.</translation>
+    </message>
+    <message>
+        <source>App profiles</source>
+        <translation>Perfis por aplicativo</translation>
+    </message>
+    <message>
+        <source>Matching windows use these values instead of the global ones.</source>
+        <translation>As janelas correspondentes usam estes valores em vez dos globais.</translation>
+    </message>
+    <message>
+        <source>Add an application below to give it its own vibrance and color balance.</source>
+        <translation>Adicione um aplicativo abaixo para dar a ele vibrância e equilíbrio de cores próprios.</translation>
+    </message>
+    <message>
+        <source>Add from last used window</source>
+        <translation>Adicionar da última janela usada</translation>
+    </message>
+    <message>
+        <source>Add app…</source>
+        <translation>Adicionar aplicativo…</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Configurações</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>Seções</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Effect active</source>
+        <translation>Efeito ativo</translation>
+    </message>
+    <message>
+        <source>Effect not loaded</source>
+        <translation>Efeito não carregado</translation>
+    </message>
+    <message>
+        <source>%1, RGB %2/%3/%4</source>
+        <translation>%1, RGB %2/%3/%4</translation>
+    </message>
+    <message>
+        <source>Click to edit. Press Delete to remove.</source>
+        <translation>Clique para editar. Pressione Delete para remover.</translation>
     </message>
     <message>
         <source>System-wide vibrance and per-channel RGB control for KDE Plasma on Wayland.&lt;br&gt;&lt;br&gt;A KWin effect plus a tray controller, talking to each other over D-Bus for flicker-free live adjustments.&lt;br&gt;&lt;br&gt;&lt;a href=&quot;https://github.com/Machad3x/way-vibrance&quot;&gt;github.com/Machad3x/way-vibrance&lt;/a&gt;</source>
