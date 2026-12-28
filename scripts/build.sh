@@ -150,6 +150,7 @@ case "$FAMILY" in
             "kwin:kwin-devel" \
             "qt6:qt6-qtbase-devel" \
             "qttools:qt6-qttools" \
+            "linguist:qt6-qttools-devel qt6-linguist" \
             "kconfig:kf6-kconfig-devel" \
             "kcoreaddons:kf6-kcoreaddons-devel" \
             "kdbusaddons:kf6-kdbusaddons-devel" \
@@ -175,6 +176,8 @@ case "$FAMILY" in
             "kwin:kwin-dev libkwin-dev libkwin-electron-dev" \
             "qt6:qt6-base-dev" \
             "qttools:qdbus-qt6 qt6-tools-bin" \
+            "linguist:qt6-tools-dev" \
+            "lrelease:qt6-l10n-tools" \
             "kconfig:libkf6config-dev" \
             "kcoreaddons:libkf6coreaddons-dev" \
             "kdbusaddons:libkf6dbusaddons-dev" \

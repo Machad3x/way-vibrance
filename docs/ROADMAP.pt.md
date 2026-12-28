@@ -1,4 +1,4 @@
-[English](ROADMAP.md) | [Português](ROADMAP.pt.md)
+[English](ROADMAP.md) | [Português](ROADMAP.pt.md) | [简体中文](ROADMAP.zh.md)
 
 # Way Vibrance — Roadmap
 
@@ -30,6 +30,8 @@ Voltar ao [README](../README.pt.md) · [Recursos](FEATURES.pt.md).
    `dist/` automaticamente nas tags de release.
 6. **Som/OSD ao trocar perfil** (paridade com vibrance-gui) — OSD
    layer-shell.
+7. CI: rodar a matriz podman (arch/fedora/debian/ubuntu) automaticamente nos
+   pushes e publicar os artefatos nas tags de release.
 
 ### Fora de escopo, de propósito
 - **Sessão de jogos do SteamOS**: o gamescope não roda KWin, então um

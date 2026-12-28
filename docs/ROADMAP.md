@@ -1,4 +1,4 @@
-[English](ROADMAP.md) | [Português](ROADMAP.pt.md)
+[English](ROADMAP.md) | [Português](ROADMAP.pt.md) | [简体中文](ROADMAP.zh.md)
 
 # Way Vibrance — Roadmap
 

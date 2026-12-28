@@ -1,4 +1,4 @@
-**Português** | [English](README.md)
+[English](README.md) | **Português** | [简体中文](README.zh.md)
 
 # Way Vibrance
 
@@ -22,9 +22,11 @@ visualmente equivalente à vibrância de driver.
   cada um com vibrância + ganhos próprios, aplicados **por janela** (mesmo
   sem foco) com custo extra de GPU zero
 - Hotkey global configurável, seletor de monitor para "só o monitor primário"
+- Interface em inglês, português do Brasil e chinês simplificado, conforme o
+  idioma do sistema ou a escolha em *Configurações* (a CLI é só em inglês)
 - CLI, estado persistente (`kwinrc`) e pegada **só em espaço do usuário: sem
   daemon, sem telemetria** (a única requisição de rede é a verificação de
-  atualizações que você dispara em Menu → Verificar atualizações)
+  atualizações que você dispara no menu ☰ → Verificar atualizações)
 - Guia completo, API D-Bus e todos os detalhes: **[docs/FEATURES.pt.md](docs/FEATURES.pt.md)**
 
 ## Requisitos
@@ -81,15 +83,17 @@ Instalou via **pacote**? Use o gerenciador da sua distro:
 
 ## Uso
 
-- **Bandeja/janela**: sliders de vibrância e canais RGB — cada porcentagem
-  tem um pequeno botão circular **↺** que restaura só aquele slider ao padrão
-  (100%) — presets (0/25/50/75/100/125/150/175/200%), editor de perfis por app, campo de
-  hotkey e chaves liga/desliga para *Enabled* e *Comportamento* com seletor
-  de monitor. Cartões e chaves seguem o tema claro/escuro do sistema; o painel
-  de perfis se explica quando está vazio; os sliders R/G/B têm cores de canal
-  acessíveis e os presets formam um único controle segmentado. As chaves
-  alternam com Espaço ou Enter, mantêm anel de foco visível e continuam
-  mostrando a posição quando desabilitadas; não têm animação.
+- **Janela**: uma barra lateral com três páginas. *Cor global* tem o controle
+  de vibrância e o equilíbrio de vermelho/verde/azul, *Perfis por aplicativo*
+  lista os apps com valores próprios (clique em um para editar) e
+  *Configurações* reúne o atalho, as opções de início, o seletor de monitor e
+  o idioma.
+  Arraste o controle, clique em uma marca de porcentagem ou digite o número; o
+  pequeno botão circular **↺** aparece quando o valor difere de 100% e
+  restaura só ele. Tudo segue o tema claro/escuro do sistema e funciona pelo
+  teclado.
+- **Menu da bandeja**: ligar/desligar, presets rápidos de vibrância (0–200%,
+  de 25 em 25) e início automático.
 - **CLI**: `wayvibrance --help` mostra tudo
   (`wayvibrance 1.5`, `toggle`, `rgb …`, `primary …`, `app list|set|del|name|reset|focused`).
 
@@ -102,7 +106,7 @@ Instalou via **pacote**? Use o gerenciador da sua distro:
   estão na documentação.
 - Tudo roda em espaço do usuário: sem daemons, sem telemetria; a única
   requisição de rede é a verificação de atualizações que você dispara
-  (Menu → Verificar atualizações); escreve apenas em
+  (menu ☰ → Verificar atualizações); escreve apenas em
   `~/.config/{kwinrc,wayvibrancerc}` —
   [privacidade & pegada](docs/FEATURES.pt.md#privacidade--pegada).
 - Segurança frente a anticheats: a correção de cor ocorre no compositor do
@@ -126,20 +130,26 @@ compilação de shader e cache limitados com backoff exponencial, persistência
 atômica dos perfis restrita ao próprio grupo do efeito no kwinrc, setters
 D-Bus com limite de taxa, observação do arquivo de config para edições externas e
 desinstalador à prova de manifesto adulterado e de symlinks. A bandeja agora
-traz layout em cartões derivado do tema, sliders com cores por canal, presets
-segmentados, botões de reset por slider e chaves que seguem a paleta. O CLI é
+traz uma barra lateral com páginas separadas, cartões derivados do tema, um
+controle de vibrância que mostra a faixa de cores, botões de reset por valor e
+chaves que seguem a paleta. O CLI é
 distribuído e instalado como `wayvibrance`; configs, perfis por app e hotkeys
 existentes são preservados. Permanecem o suporte multi-distro de build
 (Arch/Fedora/Debian/Ubuntu, sem nunca atualizar o sistema), os **pacotes
 prebuilt** por release compilados e verificados por instalação em matrizes de
 contêineres (anexados automaticamente pela CI), a seleção real da saída do
-monitor primário e a documentação totalmente bilíngue.
+monitor primário e a documentação em inglês, português e
+chinês.
 
 ## Desenvolvimento
 
-O teste versionado do matcher (`tests/glob_match_test.cpp`, roda com
-`ctest --test-dir build -R glob_match` e no CI) verifica por fuzz o glob matcher
-contra a referência congelada da v0.6.1 e os tetos de orçamento de passos.
+Os testes versionados (rodam com `ctest --test-dir build` e no CI) incluem:
+`glob_match_test` (fuzz do glob matcher contra a referência congelada da
+v0.6.1 e os tetos de orçamento de passos), `config_roundtrip_test` (ida e
+volta da serialização dos perfis por app), `dbus_security_test` (verificação
+do dono no D-Bus, que recusa em caso de dúvida), `i18n_test` (escolha do
+idioma e catálogos completos), além dos testes de widgets, tema, sliders,
+chaves e versão.
 
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -149,7 +159,12 @@ scripts/dev.sh {load|unload|toggle|status}   # hot-load na sessão
 scripts/package.sh [fedora|debian|ubuntu|arch]  # prebuilts → dist/
 ```
 
-Docs (todas bilíngues — EN é o padrão, PT no seletor de cada página):
+As traduções ficam em `tray/translations/*.ts`. Depois de mudar um texto em
+`tr()`, rode `cmake --build build --target update_translations` e traduza as
+entradas novas.
+
+Docs (inglês é o padrão; português e chinês simplificado no seletor de cada
+página):
 [recursos & referência](docs/FEATURES.pt.md) ·
 [roadmap](docs/ROADMAP.pt.md) ·
 [RESEARCH.pt.md](docs/RESEARCH.pt.md) (as descobertas da API do KWin por

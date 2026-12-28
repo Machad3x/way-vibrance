@@ -6,6 +6,14 @@ All notable changes to Way Vibrance are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+- Interface in Brazilian Portuguese and Simplified Chinese, following the
+  system language or the new *Language* option in *Settings*. Building now needs the Qt Linguist tools (`qt6-tools` on
+  Arch, `qt6-tools-dev` + `qt6-l10n-tools` on Debian/Ubuntu,
+  `qt6-qttools-devel` on Fedora).
+- Documentation in Simplified Chinese; the Portuguese docs caught up with the
+  English ones.
+
 ### Changed
 - New window layout: a sidebar with *Global Color*, *App profiles* and
   *Settings* replaces the single crowded page and the menu bar. About and the

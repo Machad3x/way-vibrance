@@ -8,6 +8,7 @@
 // vibrance-gui. Talks to the "wayvibrance" KWin effect over D-Bus for
 // flicker-free live adjustments.
 
+#include "i18n_p.h"
 #include "resetbutton_p.h"
 #include "sliders_p.h"
 #include "style_p.h"
@@ -48,6 +49,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QProcess>
 #include <QPushButton>
 #include <QAbstractButton>
 #include <QSlider>
@@ -887,6 +889,13 @@ static bool autostartEnabled();
 static void setAutostartEnabled(bool enabled);
 static bool storedStartHidden();
 static void saveStartHidden(bool hidden);
+static QString storedLanguage();
+static void saveLanguage(const QString &language);
+
+// Event-loop exit code asking main() to start the app again.
+static constexpr int kRestartExitCode = 100;
+// Opens the window on its Settings page.
+static constexpr auto kSettingsArgument = "--settings";
 
 /**
  * Splits a serialized profile ("app:firefox|1.25[|r,g,b]") into the
@@ -1802,6 +1811,28 @@ public:
         behaviourLayout->addWidget(m_primaryOnlyCheck);
         behaviourLayout->addWidget(m_primaryOutputRow);
         settingsLayout->addWidget(behaviourCard);
+
+        auto *languageCard = createCard(m_pages);
+        auto *languageLayout = new QHBoxLayout(languageCard);
+        languageLayout->setContentsMargins(16, 12, 16, 12);
+        languageLayout->addWidget(createTitle(tr("Language"), languageCard, 1.1), 1);
+        m_languageCombo = new QComboBox(languageCard);
+        m_languageCombo->setAccessibleName(tr("Language"));
+        m_languageCombo->addItem(tr("Same as system"), QString());
+        // Each language in its own words, so it can be found from any other.
+        m_languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
+        m_languageCombo->addItem(QStringLiteral("Português (Brasil)"), QStringLiteral("pt_BR"));
+        m_languageCombo->addItem(QStringLiteral("简体中文"), QStringLiteral("zh_CN"));
+        m_languageCombo->setCurrentIndex(qMax(0, m_languageCombo->findData(storedLanguage())));
+        languageLayout->addWidget(m_languageCombo);
+        settingsLayout->addWidget(languageCard);
+        connect(m_languageCombo, &QComboBox::activated, this, [this](int index) {
+            const QString language = m_languageCombo->itemData(index).toString();
+            if (language != storedLanguage()) {
+                saveLanguage(language);
+                QCoreApplication::exit(kRestartExitCode);
+            }
+        });
         settingsLayout->addStretch(1);
 
         connect(m_startHiddenCheck, &QCheckBox::toggled, this, [](bool hidden) {
@@ -2200,6 +2231,12 @@ public:
         }
     }
 
+    void showSettings()
+    {
+        m_nav->setCurrentRow(SettingsPage);
+        show();
+    }
+
     void showAbout()
     {
         auto *dialog = new QDialog(this);
@@ -2341,6 +2378,7 @@ private:
     wvswitch::Switch *m_primaryOnlyCheck = nullptr;
     QWidget *m_primaryOutputRow = nullptr;
     QComboBox *m_primaryOutputCombo = nullptr;
+    QComboBox *m_languageCombo = nullptr;
     QKeySequenceEdit *m_shortcutEdit = nullptr;
     QLabel *m_shortcutInfo = nullptr;
     bool m_effectAvailable = false;
@@ -2427,8 +2465,36 @@ static void saveStartHidden(bool hidden)
     config->sync();
 }
 
+/** Interface language: a wvi18n::languageChoices() value, or empty for the system's. */
+static QString storedLanguage()
+{
+    auto config = KSharedConfig::openConfig(QStringLiteral("wayvibrancerc"));
+    return config->group(QStringLiteral("General")).readEntry("Language", QString());
+}
+
+static void saveLanguage(const QString &language)
+{
+    auto config = KSharedConfig::openConfig(QStringLiteral("wayvibrancerc"));
+    KConfigGroup group(config, QStringLiteral("General"));
+    if (language.isEmpty()) {
+        group.deleteEntry("Language");
+    } else {
+        group.writeEntry("Language", language);
+    }
+    config->sync();
+}
+
 int main(int argc, char *argv[])
 {
+    // Plasma's own plugins translate dialogs from LANGUAGE, read when the
+    // application is created, so a chosen language has to be there first.
+    const QString language = storedLanguage();
+    const bool hadLanguageEnv = qEnvironmentVariableIsSet("LANGUAGE");
+    const QByteArray languageEnv = qgetenv("LANGUAGE");
+    if (wvi18n::languageChoices().contains(language)) {
+        qputenv("LANGUAGE", language.toUtf8());
+    }
+
     QApplication app(argc, argv);
     // One consistent identity everywhere (D-Bus service, Wayland app_id,
     // portal lookup, KGlobalAccel component): org.kde.wayvibrance-tray.
@@ -2436,6 +2502,9 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(QStringLiteral("wayvibrance"));
     QApplication::setApplicationDisplayName(QStringLiteral("Way Vibrance"));
     QApplication::setQuitOnLastWindowClosed(false);
+
+    // Before any widget exists: tr() is evaluated once, at construction.
+    wvi18n::installTranslators(&app, language);
 
     // One palette-derived sheet for the tray window and the profile dialog.
     // Applied before any widget exists so the first polish is already themed.
@@ -2547,11 +2616,28 @@ int main(int argc, char *argv[])
 
     // Show the window on launch unless the user asked to open straight to
     // the tray ("Behaviour → Open directly to the tray on startup").
-    if (!storedStartHidden()) {
+    // After a language change, return to where the user was.
+    if (app.arguments().contains(QLatin1String(kSettingsArgument))) {
+        window.showSettings();
+    } else if (!storedStartHidden()) {
         window.show();
     }
 
-    return app.exec();
+    const int result = app.exec();
+    if (result != kRestartExitCode) {
+        return result;
+    }
+    // Texts are translated when widgets are built, so a new language needs a
+    // new process. Free the single-instance name first, and do not hand down
+    // our LANGUAGE: "same as system" must see the original one.
+    dbusService.unregister();
+    if (hadLanguageEnv) {
+        qputenv("LANGUAGE", languageEnv);
+    } else {
+        qunsetenv("LANGUAGE");
+    }
+    return QProcess::startDetached(QCoreApplication::applicationFilePath(),
+                                   {QString::fromLatin1(kSettingsArgument)}) ? 0 : 1;
 }
 
 #include "main.moc"

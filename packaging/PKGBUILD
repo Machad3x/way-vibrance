@@ -14,7 +14,8 @@ arch=('x86_64')
 url="https://github.com/Machad3x/way-vibrance"
 license=('GPL2')
 depends=('kwin' 'qt6-base' 'kconfig' 'kcoreaddons' 'kdbusaddons' 'kglobalaccel')
-makedepends=('cmake' 'extra-cmake-modules' 'vulkan-headers')
+makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'vulkan-headers')
+optdepends=('qt6-translations: standard dialog buttons in your language')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('@SHA256@')
 

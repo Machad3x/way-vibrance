@@ -145,7 +145,7 @@ pkg_fedora() { # $1 = release number
         "docker.io/library/fedora:$rel" bash -c "
         dnf -q -y install rpm-build cmake extra-cmake-modules gcc-c++ kwin-devel \
             kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kdbusaddons-devel \
-            kf6-kglobalaccel-devel qt6-qtbase-devel libepoxy-devel vulkan-headers \
+            kf6-kglobalaccel-devel qt6-qtbase-devel 'cmake(Qt6LinguistTools)' libepoxy-devel vulkan-headers \
             libdrm-devel wayland-devel >/tmp/dnf.log 2>&1 || { tail -3 /tmp/dnf.log; exit 1; }
         mkdir -p /root/rpmbuild/{BUILD,RPMS,SOURCES,SPECS}
         tar czf /root/rpmbuild/SOURCES/way-vibrance-$VERSION.tar.gz -C /work way-vibrance-$VERSION
@@ -184,7 +184,7 @@ pkg_deb() { # $1=target $2=image $3=label $4=suffix
         export DEBIAN_FRONTEND=noninteractive
         apt-get -qq update >/dev/null 2>&1
         apt-get -qq install -y --no-install-recommends dpkg-dev debhelper build-essential cmake \
-            extra-cmake-modules qt6-base-dev kwin-dev libkf6config-dev libkf6coreaddons-dev \
+            extra-cmake-modules qt6-base-dev qt6-tools-dev qt6-l10n-tools kwin-dev libkf6config-dev libkf6coreaddons-dev \
             libkf6dbusaddons-dev libkf6globalaccel-dev libepoxy-dev libvulkan-dev libdrm-dev \
             libwayland-dev pkg-config >/tmp/apt.log 2>&1 || { tail -5 /tmp/apt.log; exit 1; }
         cd '/work/way-vibrance-$VERSION'
@@ -223,7 +223,7 @@ pkg_arch() {
     "$TOOL" run --rm -v "$stage:/work:rw" -e MAKEFLAGS="-j$JBERS" \
         docker.io/library/archlinux:latest bash -c "
         pacman -Syu --noconfirm >/dev/null 2>&1
-        pacman -S --noconfirm --needed base-devel cmake extra-cmake-modules kwin qt6-base \
+        pacman -S --noconfirm --needed base-devel cmake extra-cmake-modules kwin qt6-base qt6-tools \
             kconfig kcoreaddons kdbusaddons kglobalaccel vulkan-headers >/tmp/pacman.log 2>&1 || { tail -5 /tmp/pacman.log; exit 1; }
         # makepkg refuses to run as root; build inside the unprivileged
         # user's home so nothing it creates lands on the bind mount except
