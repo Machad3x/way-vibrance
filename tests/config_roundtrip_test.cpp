@@ -101,6 +101,7 @@ static void persistenceGuarantees()
     r2.pattern = QStringLiteral("*game*");
     r2.vibrance = 0.8;
     r2.gains = QVector3D(1.2f, 0.9f, 1.1f);
+    r2.paused = true;
     const QVector<KWin::VibranceEffect::AppRule> rules{r1, r2};
     const QString ser1 = KWin::VibranceEffect::serializedRule(r1);
     const QString ser2 = KWin::VibranceEffect::serializedRule(r2);
@@ -143,6 +144,12 @@ static void persistenceGuarantees()
         const QStringList order = wv.readEntry(QStringLiteral("WayVibranceAppRuleOrder"),
                                                 QStringList());
         check(order == QStringList{ruleKey(ser1), ruleKey(ser2)}, "rule order persisted");
+        const QStringList paused = wv.readEntry(QStringLiteral("WayVibranceAppRulesPaused"),
+                                                QStringList());
+        check(paused == QStringList{ruleKey(ser2)}, "paused rule persisted");
+        // Builds without pausing accept two to four fields: the entry itself
+        // must not change, or they would drop the profile.
+        check(ruleValue(ser2) == QStringLiteral("0.8|1.2,0.9,1.1"), "pausing leaves the entry alone");
     }
 
     // Emptying the rules must drop the group and the order key, and still
@@ -162,6 +169,8 @@ static void persistenceGuarantees()
               "rules group dropped when empty");
         check(!wvFresh.hasKey(QStringLiteral("WayVibranceAppRuleOrder")),
               "order key dropped when empty");
+        check(!wvFresh.hasKey(QStringLiteral("WayVibranceAppRulesPaused")),
+              "paused key dropped when empty");
     }
 }
 
@@ -181,6 +190,53 @@ static void liveEffectGuarantees()
     check(external.sync(), "external edit sync");
     effect.reconfigure(KWin::Effect::ReconfigureAll);
     check(qFuzzyCompare(effect.vibrance(), 0.6), "external edit picked up");
+}
+
+// Pausing keeps a profile with its values, survives edits and a restart, and
+// configs from before the feature load with every profile active.
+static void pauseGuarantees()
+{
+    using KWin::VibranceEffect;
+    {
+        KConfig old(QStringLiteral("kwinrc"));
+        KConfigGroup group = old.group(QStringLiteral("Effect-wayvibrance"));
+        group.writeEntry("Vibrance", 1.0);
+        group.deleteEntry("WayVibranceAppRulesPaused");
+        KConfigGroup rules = group.group(QStringLiteral("WayVibranceAppRules"));
+        rules.writeEntry(QStringLiteral("app%3Afirefox"), QStringLiteral("1.5"));
+        rules.writeEntry(QStringLiteral("title%3A%2Agame%2A"), QStringLiteral("0.8|1.2,0.9,1.1|Game"));
+        check(old.sync(), "old config sync");
+    }
+    VibranceEffect effect;
+    effect.reconfigure(KWin::Effect::ReconfigureAll);
+    const QStringList before = effect.appRules();
+    check(before.size() == 2 && effect.pausedAppRules().isEmpty(), "old profiles load as active");
+    check(effect.isActive(), "active profiles keep the effect running");
+
+    int signalCount = 0;
+    QStringList last;
+    QObject::connect(&effect, &VibranceEffect::pausedAppRulesChanged, &effect,
+                     [&](const QStringList &paused) { ++signalCount; last = paused; });
+    effect.setAppRulePaused(QStringLiteral("app:FIREFOX"), true);
+    check(signalCount == 1 && last == QStringList{QStringLiteral("app:firefox")}, "pause is announced");
+    effect.setAppRulePaused(QStringLiteral("app:firefox"), true);
+    effect.setAppRulePaused(QStringLiteral("app:unknown"), true);
+    check(signalCount == 1, "no signal without a change");
+    check(effect.appRules() == before, "pausing changes no value");
+    check(effect.isActive(), "one active profile is enough");
+    effect.setAppRulePaused(QStringLiteral("title:*game*"), true);
+    check(!effect.isActive(), "only paused profiles: nothing to do");
+
+    effect.setAppRuleFull(QStringLiteral("app:firefox"), 1.7, 1.0, 1.0, 1.0);
+    check(effect.pausedAppRules().size() == 2, "editing keeps a profile paused");
+    effect.reconfigure(KWin::Effect::ReconfigureAll); // writes, then reads back
+    check(effect.appRules().size() == 2 && effect.pausedAppRules().size() == 2,
+          "paused profiles survive a restart");
+    effect.setAppRulePaused(QStringLiteral("app:firefox"), false);
+    check(effect.isActive(), "resuming brings the effect back");
+    effect.removeAppRule(QStringLiteral("title:*game*"));
+    effect.setAppRule(QStringLiteral("title:*game*"), 1.2);
+    check(effect.pausedAppRules().isEmpty(), "a removed profile does not come back paused");
 }
 
 int main(int argc, char **argv)
@@ -272,6 +328,7 @@ int main(int argc, char **argv)
 
     persistenceGuarantees();
     liveEffectGuarantees();
+    pauseGuarantees();
 
     if (s_failures == 0) {
         std::printf("config round-trip and persistence guarantees: OK\n");

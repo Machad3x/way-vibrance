@@ -59,6 +59,7 @@ static constexpr auto s_dbusObjectPath = "/Vibrance";
 static constexpr auto s_shaderPath = ":/effects/wayvibrance/shaders/wayvibrance.frag";
 static constexpr auto s_rulesGroupName = "WayVibranceAppRules";
 static constexpr auto s_rulesOrderKey = "WayVibranceAppRuleOrder";
+static constexpr auto s_rulesPausedKey = "WayVibranceAppRulesPaused";
 
 // Shader generation is retried at most this many times, with a small delay
 // between attempts so a transient context/compile failure is not hammered
@@ -247,7 +248,7 @@ bool VibranceEffect::supported()
 bool VibranceEffect::isActive() const
 {
     return m_enabled
-        && (!qFuzzyCompare(m_vibrance, 1.0) || rgbGainsActive() || !m_rules.isEmpty());
+        && (!qFuzzyCompare(m_vibrance, 1.0) || rgbGainsActive() || hasActiveRules());
 }
 
 void VibranceEffect::reconfigure(ReconfigureFlags flags)
@@ -441,6 +442,9 @@ void VibranceEffect::reloadConfig()
             keys.append(key);
         }
     }
+    // Absent in configs from before profiles could be paused: all active.
+    const QStringList paused =
+        cfg.readEntry(QString::fromLatin1(s_rulesPausedKey), QStringList());
     for (auto it = entries.constBegin(); it != entries.constEnd(); ++it) {
         if (!keys.contains(it.key())) {
             keys.append(it.key());
@@ -491,6 +495,7 @@ void VibranceEffect::reloadConfig()
         if (rule.displayName.size() > kMaxNameLength) {
             rule.displayName = rule.displayName.left(kMaxNameLength);
         }
+        rule.paused = paused.contains(key);
         m_rules.append(rule);
     }
     invalidateMatchCache();
@@ -505,7 +510,7 @@ void VibranceEffect::reloadConfig()
     Q_EMIT rgbGainsChanged(m_rgbGains.x(), m_rgbGains.y(), m_rgbGains.z());
     Q_EMIT primaryOnlyChanged(m_primaryOnly);
     Q_EMIT primaryOutputNameChanged(m_primaryOutputName);
-    Q_EMIT appRulesChanged(appRules());
+    emitRulesChanged();
 
     if (effects) {
         scheduleRepaint();
@@ -717,7 +722,7 @@ void VibranceEffect::applyRule(const QString &prefixedPattern, qreal vibrance,
 
     invalidateMatchCache();
     updateRedirects();
-    Q_EMIT appRulesChanged(appRules());
+    emitRulesChanged();
     m_persistTimer->start();
     scheduleRepaint();
 }
@@ -768,7 +773,7 @@ void VibranceEffect::setAppRuleName(const QString &prefixedPattern, const QStrin
                 return;
             }
             rule.displayName = cleanName;
-            Q_EMIT appRulesChanged(appRules());
+            emitRulesChanged();
             m_persistTimer->start();
             return;
         }
@@ -792,7 +797,7 @@ void VibranceEffect::removeAppRule(const QString &prefixedPattern)
     }
     invalidateMatchCache();
     updateRedirects();
-    Q_EMIT appRulesChanged(appRules());
+    emitRulesChanged();
     m_persistTimer->start();
     scheduleRepaint();
 }
@@ -809,9 +814,58 @@ void VibranceEffect::clearAppRules()
     m_rules.clear();
     invalidateMatchCache();
     updateRedirects();
-    Q_EMIT appRulesChanged(appRules());
+    emitRulesChanged();
     m_persistTimer->start();
     scheduleRepaint();
+}
+
+void VibranceEffect::setAppRulePaused(const QString &prefixedPattern, bool paused)
+{
+    if (!acquireRateToken()) return;
+    if (prefixedPattern.size() > kMaxPrefixedPatternLength) {
+        return; // nothing legitimate (or addable) is this long
+    }
+    QString pattern;
+    const bool titleMatch = splitPattern(prefixedPattern, pattern);
+    for (AppRule &rule : m_rules) {
+        if (rule.titleMatch == titleMatch && rule.pattern.compare(pattern, Qt::CaseInsensitive) == 0) {
+            if (rule.paused == paused) {
+                return;
+            }
+            rule.paused = paused;
+            invalidateMatchCache();
+            updateRedirects();
+            emitRulesChanged();
+            m_persistTimer->start();
+            scheduleRepaint();
+            return;
+        }
+    }
+    qWarning() << "Way Vibrance: cannot pause unknown app profile" << prefixedPattern;
+}
+
+QStringList VibranceEffect::pausedAppRules() const
+{
+    QStringList out;
+    for (const AppRule &rule : m_rules) {
+        if (rule.paused) {
+            out.append((rule.titleMatch ? QStringLiteral("title:") : QStringLiteral("app:"))
+                       + rule.pattern);
+        }
+    }
+    return out;
+}
+
+bool VibranceEffect::hasActiveRules() const
+{
+    return std::any_of(m_rules.cbegin(), m_rules.cend(),
+                       [](const AppRule &rule) { return !rule.paused; });
+}
+
+void VibranceEffect::emitRulesChanged()
+{
+    Q_EMIT appRulesChanged(appRules());
+    Q_EMIT pausedAppRulesChanged(pausedAppRules());
 }
 
 QStringList VibranceEffect::appRules() const
@@ -867,7 +921,7 @@ void VibranceEffect::resolveWindow(EffectWindow *w)
     int budget = kResolveStepBudget; // aggregate across every rule of this pass
     for (int i = 0; i < m_rules.size() && budget > 0; ++i) {
         const AppRule &rule = m_rules.at(i);
-        if (rule.pattern.isEmpty()) {
+        if (rule.paused || rule.pattern.isEmpty()) {
             continue;
         }
         if (rule.titleMatch) {
@@ -1239,6 +1293,7 @@ void VibranceEffect::writeConfigGroup(KConfigGroup &cfg, qreal vibrance, bool en
     // could leave kwinrc without any profile at all.
     KConfigGroup rulesCfg = cfg.group(QString::fromLatin1(s_rulesGroupName));
     QStringList order;
+    QStringList paused;
     order.reserve(rules.size());
     for (const AppRule &rule : rules) {
         const QString id = serializedRule(rule);
@@ -1246,6 +1301,9 @@ void VibranceEffect::writeConfigGroup(KConfigGroup &cfg, qreal vibrance, bool en
         const QString key = QString::fromLatin1(QUrl::toPercentEncoding(id.left(firstSep)));
         rulesCfg.writeEntry(key, id.mid(firstSep + 1));
         order.append(key);
+        if (rule.paused) {
+            paused.append(key);
+        }
     }
     const QStringList stale = rulesCfg.keyList();
     for (const QString &key : stale) {
@@ -1266,6 +1324,13 @@ void VibranceEffect::writeConfigGroup(KConfigGroup &cfg, qreal vibrance, bool en
         cfg.deleteEntry(QString::fromLatin1(s_rulesOrderKey));
     } else {
         cfg.writeEntry(QString::fromLatin1(s_rulesOrderKey), order);
+    }
+    // Same idea for the paused profiles: an older build ignores this key and
+    // still reads every profile (as active).
+    if (paused.isEmpty()) {
+        cfg.deleteEntry(QString::fromLatin1(s_rulesPausedKey));
+    } else {
+        cfg.writeEntry(QString::fromLatin1(s_rulesPausedKey), paused);
     }
 }
 
@@ -1306,6 +1371,8 @@ WayVibranceAdaptor::WayVibranceAdaptor(VibranceEffect *effect)
     QObject::connect(m_effect, &VibranceEffect::primaryOutputNameChanged, this,
                      &WayVibranceAdaptor::primaryOutputNameChanged);
     QObject::connect(m_effect, &VibranceEffect::appRulesChanged, this, &WayVibranceAdaptor::appRulesChanged);
+    QObject::connect(m_effect, &VibranceEffect::pausedAppRulesChanged, this,
+                     &WayVibranceAdaptor::pausedAppRulesChanged);
 }
 
 qreal WayVibranceAdaptor::vibrance() const
@@ -1402,6 +1469,16 @@ void WayVibranceAdaptor::setAppRuleName(const QString &prefixedPattern, const QS
 void WayVibranceAdaptor::removeAppRule(const QString &prefixedPattern)
 {
     m_effect->removeAppRule(prefixedPattern);
+}
+
+QStringList WayVibranceAdaptor::pausedAppRules() const
+{
+    return m_effect->pausedAppRules();
+}
+
+void WayVibranceAdaptor::setAppRulePaused(const QString &prefixedPattern, bool paused)
+{
+    m_effect->setAppRulePaused(prefixedPattern, paused);
 }
 
 void WayVibranceAdaptor::clearAppRules()

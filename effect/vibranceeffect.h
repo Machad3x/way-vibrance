@@ -92,6 +92,8 @@ public:
         QString displayName; // cosmetic only: what the UI lists instead of
                              // the friendly form of the pattern (matching
                              // keeps using the pattern)
+        bool paused = false; // kept in the list but never matched; not part
+                             // of the serialized form (see pausedAppRules())
         bool hasGains() const { return !qFuzzyCompare(gains, QVector3D(1.0f, 1.0f, 1.0f)); }
     };
 
@@ -221,6 +223,15 @@ public:
     QStringList appRules() const;
 
     /**
+     * A paused profile stays in the list with all its values, but matching
+     * skips it: its windows fall through to the next profile or the global
+     * values. Kept out of the serialized form, whose readers (older effect
+     * and tray builds) reject fields they do not know.
+     */
+    void setAppRulePaused(const QString &prefixedPattern, bool paused);
+    QStringList pausedAppRules() const;
+
+    /**
      * Resource class of the most recently activated "real" window (normal,
      * not one of ours): lets controllers offer "add from last focused".
      */
@@ -233,6 +244,7 @@ Q_SIGNALS:
     void primaryOnlyChanged(bool primaryOnly);
     void primaryOutputNameChanged(const QString &name);
     void appRulesChanged(const QStringList &rules);
+    void pausedAppRulesChanged(const QStringList &prefixedPatterns);
 
 private Q_SLOTS:
     void persist();
@@ -256,6 +268,8 @@ private:
     void resolveWindow(EffectWindow *w);
     void invalidateMatchCache();
     bool acquireRateToken();
+    bool hasActiveRules() const;
+    void emitRulesChanged();
     void applyRule(const QString &prefixedPattern, qreal vibrance,
                    const std::optional<QVector3D> &gains, const std::optional<QString> &name);
 
@@ -323,9 +337,11 @@ private:
  *          redGain()/greenGain()/blueGain() -> d ; setRGBGains(d, d, d)
  *          appRules() -> as ; setAppRule(s, d) ; setAppRuleFull(s, d, d, d, d)
  *          setAppRuleName(s, s) ; removeAppRule(s) ; clearAppRules() ;
+ *          pausedAppRules() -> as ; setAppRulePaused(s, b) ;
  *          lastFocusedAppId() -> s
  * Signals: vibranceChanged(d) ; enabledChanged(b) ; rgbGainsChanged(d, d, d)
  *          primaryOnlyChanged(b) ; primaryOutputNameChanged(s) ; appRulesChanged(as)
+ *          pausedAppRulesChanged(as)
  */
 class WayVibranceAdaptor : public QDBusAbstractAdaptor
 {
@@ -357,6 +373,8 @@ public Q_SLOTS:
     void setAppRuleName(const QString &prefixedPattern, const QString &name);
     void removeAppRule(const QString &prefixedPattern);
     void clearAppRules();
+    QStringList pausedAppRules() const;
+    void setAppRulePaused(const QString &prefixedPattern, bool paused);
     QString lastFocusedAppId() const;
 
 Q_SIGNALS:
@@ -366,6 +384,7 @@ Q_SIGNALS:
     void primaryOnlyChanged(bool primaryOnly);
     void primaryOutputNameChanged(const QString &name);
     void appRulesChanged(const QStringList &rules);
+    void pausedAppRulesChanged(const QStringList &prefixedPatterns);
 
 private:
     VibranceEffect *m_effect;
