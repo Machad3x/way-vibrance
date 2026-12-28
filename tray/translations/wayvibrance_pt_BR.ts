@@ -262,6 +262,18 @@
         <translation>Efeito desligado</translation>
     </message>
     <message>
+        <source>Remove profile</source>
+        <translation>Remover perfil</translation>
+    </message>
+    <message>
+        <source>Remove the profile &quot;%1&quot;?</source>
+        <translation>Remover o perfil &quot;%1&quot;?</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remover</translation>
+    </message>
+    <message>
         <source>%1, RGB %2/%3/%4</source>
         <translation>%1, RGB %2/%3/%4</translation>
     </message>

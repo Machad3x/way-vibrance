@@ -262,6 +262,18 @@
         <translation>特效已关闭</translation>
     </message>
     <message>
+        <source>Remove profile</source>
+        <translation>移除配置</translation>
+    </message>
+    <message>
+        <source>Remove the profile &quot;%1&quot;?</source>
+        <translation>要移除配置“%1”吗？</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
         <source>%1, RGB %2/%3/%4</source>
         <translation>%1，RGB %2/%3/%4</translation>
     </message>
