@@ -24,13 +24,13 @@ target_link_libraries(theme_style_test PRIVATE Qt6::Gui)
 target_include_directories(theme_style_test PRIVATE ${CMAKE_SOURCE_DIR}/tray)
 add_test(NAME theme_style_test COMMAND theme_style_test)
 
-# Versioned guarantee for the segmented preset control: exclusive semantics,
-# "no selection" for custom slider values and the QSS edge properties.
-add_executable(preset_segment_test preset_segment_test.cpp)
-target_link_libraries(preset_segment_test PRIVATE Qt6::Widgets)
-target_include_directories(preset_segment_test PRIVATE ${CMAKE_SOURCE_DIR}/tray)
-add_test(NAME preset_segment_test COMMAND preset_segment_test)
-set_tests_properties(preset_segment_test PROPERTIES
+# Versioned guarantee for the painted sliders: spectrum order, pointer and
+# keyboard mapping, and the percentage box that stays in sync.
+add_executable(slider_widget_test slider_widget_test.cpp)
+target_link_libraries(slider_widget_test PRIVATE Qt6::Widgets)
+target_include_directories(slider_widget_test PRIVATE ${CMAKE_SOURCE_DIR}/tray)
+add_test(NAME slider_widget_test COMMAND slider_widget_test)
+set_tests_properties(slider_widget_test PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Versioned guarantee for the on/off switch: QCheckBox semantics, whole-row
