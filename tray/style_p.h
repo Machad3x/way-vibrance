@@ -57,6 +57,17 @@ inline qreal contrastRatio(const QColor &a, const QColor &b)
     return (qMax(la, lb) + 0.05) / (qMin(la, lb) + 0.05);
 }
 
+/// @p color, moved towards @p text until it reaches 3:1 on @p surface (the
+/// WCAG minimum for icons).
+inline QColor readableOn(const QColor &surface, const QColor &color, const QColor &text)
+{
+    QColor adapted = color;
+    for (int step = 1; step <= 20 && contrastRatio(adapted, surface) < 3.0; ++step) {
+        adapted = blend(color, text, step * 0.05);
+    }
+    return adapted;
+}
+
 /// Card surface used behind the tray cards (see themeColors()).
 inline QColor cardColor(const QPalette &palette)
 {

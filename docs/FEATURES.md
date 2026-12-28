@@ -69,9 +69,11 @@ monitor's game keeps its look.
 - **Tray**: state pulls are async with a bounded timeout — a busy or
   wedged compositor cannot freeze the tray UI. The *App profiles* page lists
   each profile with the app's icon, its name, the pattern (plus the RGB gains
-  when it has any) and its vibrance. *Add from last used window* pre-fills
+  when it has any) and its vibrance, with a white mark at the exact value on
+  the colour bar. *Add from last used window* pre-fills
   the app id of that window (two clicks to enroll a game); a click or Enter
-  opens the editor, Delete removes the selected profile. The editor has the
+  opens the editor; the red trash can on each row, or Delete for the selected
+  one, removes the profile after asking. The editor has the
   same cards as *Global Color*: **Apply** commits live, **OK** closes
   (confirming if something is unapplied; a never-applied new profile is saved
   silently on OK) and **Remove profile** deletes an existing one. It hides

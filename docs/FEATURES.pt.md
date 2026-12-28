@@ -71,10 +71,11 @@ no segundo monitor mantêm o visual.
 - **Bandeja**: as consultas de estado são assíncronas com timeout limitado — um
   compositor ocupado ou travado não consegue congelar a UI. A página *Perfis
   por aplicativo* lista cada perfil com o ícone do app, o nome, o padrão (mais
-  os ganhos RGB, quando houver) e a vibrância. *Adicionar da última janela
+  os ganhos RGB, quando houver) e a vibrância, com uma marca branca no valor
+  exato da barra de cores. *Adicionar da última janela
   usada* pré-preenche o app_id dessa janela (dois cliques para cadastrar um
-  jogo); um clique ou Enter abre o editor, e Delete remove o perfil
-  selecionado. O editor tem os mesmos cartões de *Cor global*: **Aplicar**
+  jogo); um clique ou Enter abre o editor, e a lixeira vermelha de cada linha,
+  ou Delete no perfil selecionado, remove o perfil depois de confirmar. O editor tem os mesmos cartões de *Cor global*: **Aplicar**
   grava ao vivo, **OK** fecha (confirmando se houver algo não aplicado; um
   perfil novo nunca aplicado é salvo em silêncio) e **Remover perfil** apaga um
   perfil existente. Ele esconde o que o build do efeito em execução não

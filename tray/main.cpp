@@ -35,6 +35,7 @@
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -46,6 +47,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -62,6 +64,7 @@
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QToolButton>
+#include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -1181,7 +1184,7 @@ public:
     }
 };
 
-/** Profile row: icon, name, pattern, a small vibrance gauge and the value. */
+/** Profile row: icon, name, pattern, vibrance gauge, value and a trash can. */
 class ProfileDelegate : public QStyledItemDelegate
 {
 public:
@@ -1189,6 +1192,17 @@ public:
     static constexpr int NameRole = Qt::UserRole + 1;
     static constexpr int DetailRole = Qt::UserRole + 2;
     static constexpr int PercentRole = Qt::UserRole + 3;
+
+    /// Clickable area of the trash can inside the row rectangle @p row.
+    static QRect trashRect(Qt::LayoutDirection direction, const QRect &row)
+    {
+        return QStyle::visualRect(direction, row,
+                                  QRect(row.right() + 1 - kTrashEnd - kTrash,
+                                        row.top() + (row.height() - kTrash) / 2, kTrash, kTrash));
+    }
+
+    /// Row whose trash can is under the pointer, or -1.
+    int hotTrashRow = -1;
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override
     {
@@ -1225,9 +1239,19 @@ public:
         index.data(Qt::DecorationRole).value<QIcon>().paint(
             painter, place(kMargin, kIcon, row.top() + (row.height() - kIcon) / 2, kIcon));
 
-        // Trailing columns, from the far end: chevron, value, gauge.
+        // Trailing columns, from the far end: trash can, chevron, value,
+        // gauge.
         const int valueWidth = option.fontMetrics.horizontalAdvance(QStringLiteral("200%")) + 4;
-        const int chevronX = row.width() - kMargin - 6;
+        const QRect trash = trashRect(option.direction, row);
+        const bool hot = hotTrashRow == index.row() && (option.state & QStyle::State_Enabled);
+        if (hot) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(wvstyle::blend(surface, colors.channel[0], 0.25));
+            painter->drawRoundedRect(trash, 6, 6);
+        }
+        paintTrash(painter, trash, wvstyle::readableOn(surface, colors.channel[0], colors.text));
+
+        const int chevronX = row.width() - kTrashEnd - kTrash - 8 - 6;
         const int valueX = chevronX - 12 - valueWidth;
         const int gaugeX = valueX - 12 - kGauge;
         const QRectF chevron = place(chevronX, 5, row.center().y() - 4, 10);
@@ -1254,6 +1278,15 @@ public:
             wvslider::VibranceSlider::paintGroove(
                 *painter, place(gaugeX, kGauge, row.center().y() - 2, 6), percent / 200.0,
                 surface, rtl);
+            // White mark at the exact value, outlined for light schemes.
+            const QRectF gauge = place(gaugeX, kGauge, row.center().y() - 2, 6);
+            const qreal along = gauge.width() * qBound(0, percent, 200) / 200.0;
+            const qreal markX = rtl ? gauge.right() - along : gauge.left() + along;
+            painter->setPen(QPen(colors.groove, 1.0));
+            painter->setBrush(Qt::white);
+            painter->drawRoundedRect(QRectF(markX - 2.0, gauge.center().y() - 8.0, 4.0, 16.0),
+                                     1.5, 1.5);
+            painter->setPen(colors.text);
             textEnd = gaugeX - 16;
         }
 
@@ -1275,6 +1308,26 @@ public:
     }
 
 private:
+    /// Drawn here instead of taken from the icon theme: not every theme has a
+    /// red one, and the colour has to stay readable on a selected row.
+    static void paintTrash(QPainter *painter, const QRect &area, const QColor &color)
+    {
+        painter->save();
+        painter->translate(QRectF(area).center());
+        painter->setPen(QPen(color, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawLine(QPointF(-7, -4.5), QPointF(7, -4.5));
+        painter->drawPolyline(QPolygonF({QPointF(-2.5, -4.5), QPointF(-2.5, -7), QPointF(2.5, -7),
+                                         QPointF(2.5, -4.5)}));
+        painter->drawPolyline(QPolygonF({QPointF(-5.5, -4.5), QPointF(-4.7, 7), QPointF(4.7, 7),
+                                         QPointF(5.5, -4.5)}));
+        painter->drawLine(QPointF(-1.8, -1.5), QPointF(-1.6, 4));
+        painter->drawLine(QPointF(1.8, -1.5), QPointF(1.6, 4));
+        painter->restore();
+    }
+
+    static constexpr int kTrash = 28;
+    static constexpr int kTrashEnd = 8;
     static constexpr int kMargin = 14;
     static constexpr int kIcon = 32;
     static constexpr int kGauge = 110;
@@ -1583,12 +1636,14 @@ public:
 
         m_profileList = new QListWidget(m_profileStack);
         m_profileList->setObjectName(QStringLiteral("wvProfiles"));
-        m_profileList->setItemDelegate(new ProfileDelegate(m_profileList));
+        m_profileDelegate = new ProfileDelegate(m_profileList);
+        m_profileList->setItemDelegate(m_profileDelegate);
         m_profileList->setMouseTracking(true); // hover feedback: a click opens the row
         m_profileList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_profileList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
         m_profileList->setAccessibleName(tr("App profiles"));
         m_profileList->installEventFilter(this);
+        m_profileList->viewport()->installEventFilter(this); // trash can clicks
         m_profileStack->addWidget(emptyPage);
         m_profileStack->addWidget(m_profileList);
         profileLayout->addWidget(m_profileStack, 1);
@@ -1959,12 +2014,12 @@ protected:
                 return true;
             }
             if (key == Qt::Key_Delete) {
-                const QString pattern = currentProfilePattern();
-                if (!pattern.isEmpty()) {
-                    m_controller->requestRemoveAppRule(pattern);
-                }
+                confirmRemoveProfile(m_profileList->currentItem());
                 return true;
             }
+        }
+        if (m_profileList && watched == m_profileList->viewport() && trashEvent(event)) {
+            return true;
         }
         return QMainWindow::eventFilter(watched, event);
     }
@@ -2090,6 +2145,91 @@ private:
         setEffectControlsEnabled(available);
     }
 
+    /**
+     * Mouse handling of the trash cans, ahead of the list: a press on one
+     * must neither select the row nor open the editor.
+     */
+    bool trashEvent(QEvent *event)
+    {
+        const auto trashItemAt = [this](const QPoint &pos) -> QListWidgetItem * {
+            QListWidgetItem *item = m_profileList->isEnabled() ? m_profileList->itemAt(pos) : nullptr;
+            return item && ProfileDelegate::trashRect(m_profileList->layoutDirection(),
+                                                      m_profileList->visualItemRect(item))
+                               .contains(pos)
+                ? item
+                : nullptr;
+        };
+        const auto setHot = [this](int row) {
+            if (m_profileDelegate->hotTrashRow != row) {
+                m_profileDelegate->hotTrashRow = row;
+                m_profileList->viewport()->update();
+            }
+        };
+
+        switch (event->type()) {
+        case QEvent::MouseMove: {
+            const QListWidgetItem *item = trashItemAt(static_cast<QMouseEvent *>(event)->position().toPoint());
+            setHot(item ? m_profileList->row(item) : -1);
+            return false;
+        }
+        case QEvent::Leave:
+            setHot(-1);
+            return false;
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonDblClick: {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            const QListWidgetItem *item =
+                mouse->button() == Qt::LeftButton ? trashItemAt(mouse->position().toPoint()) : nullptr;
+            m_pressedTrashRow = item ? m_profileList->row(item) : -1;
+            return item != nullptr;
+        }
+        case QEvent::MouseButtonRelease: {
+            if (m_pressedTrashRow < 0) {
+                return false;
+            }
+            QListWidgetItem *item = trashItemAt(static_cast<QMouseEvent *>(event)->position().toPoint());
+            const bool same = item && m_profileList->row(item) == m_pressedTrashRow;
+            m_pressedTrashRow = -1;
+            if (same) {
+                confirmRemoveProfile(item);
+            }
+            return true;
+        }
+        case QEvent::ToolTip: {
+            auto *help = static_cast<QHelpEvent *>(event);
+            if (!trashItemAt(help->pos())) {
+                return false;
+            }
+            QToolTip::showText(help->globalPos(), tr("Remove profile"), m_profileList->viewport());
+            return true;
+        }
+        default:
+            return false;
+        }
+    }
+
+    /** Asks first: there is no undo, and the trash can sits next to "edit". */
+    void confirmRemoveProfile(const QListWidgetItem *item)
+    {
+        ProfileValues values;
+        if (!item || !parseProfileEntry(item->data(Qt::UserRole).toString(), values)) {
+            return;
+        }
+        // Copied up front: the list may be rebuilt while the question is open.
+        const QString pattern = values.prefixedPattern;
+        auto *box = new QMessageBox(QMessageBox::Question, tr("Remove profile"),
+                                    tr("Remove the profile \"%1\"?")
+                                        .arg(item->data(ProfileDelegate::NameRole).toString()),
+                                    QMessageBox::Cancel, this);
+        box->setAttribute(Qt::WA_DeleteOnClose);
+        box->setTextFormat(Qt::PlainText); // names come from outside the app
+        QPushButton *remove = box->addButton(tr("Remove"), QMessageBox::DestructiveRole);
+        connect(remove, &QPushButton::clicked, this,
+                [this, pattern] { m_controller->requestRemoveAppRule(pattern); });
+        box->setDefaultButton(QMessageBox::Cancel);
+        box->open();
+    }
+
     void updateProfileEmptyState()
     {
         if (!m_profileStack) {
@@ -2192,19 +2332,6 @@ private:
         updateProfileEmptyState();
     }
 
-    QString currentProfilePattern() const
-    {
-        const QListWidgetItem *item = m_profileList->currentItem();
-        if (!item) {
-            return QString();
-        }
-        ProfileValues values;
-        if (!parseProfileEntry(item->data(Qt::UserRole).toString(), values)) {
-            return QString();
-        }
-        return values.prefixedPattern;
-    }
-
     VibranceController *m_controller = nullptr;
     QSlider *m_slider = nullptr;
     QSlider *m_redSlider = nullptr;
@@ -2221,6 +2348,8 @@ private:
     std::function<void(const QListWidgetItem *)> m_openProfile;
     QStackedWidget *m_profileStack = nullptr;
     QListWidget *m_profileList = nullptr;
+    ProfileDelegate *m_profileDelegate = nullptr;
+    int m_pressedTrashRow = -1;
     QStringList m_profileEntries;
 
 public:
