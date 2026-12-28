@@ -107,6 +107,22 @@ int main(int argc, char **argv)
     Q_EMIT idle.vibranceFromEffect(1.37);
     check(window.findChildren<QSlider *>().first()->value() == 137, "the slider follows the effect");
 
+    // Footer and switch label: loaded and switched on are different things.
+    auto *enabled = window.findChild<QCheckBox *>(QStringLiteral("wvEnabled"));
+    auto *status = window.findChild<QLabel *>(QStringLiteral("wvStatus"));
+    check(status->text() == TrayWindow::tr("Effect not loaded"), "footer: not loaded");
+    Q_EMIT idle.availableChanged(true);
+    check(status->text() == TrayWindow::tr("Effect active"), "footer: active");
+    Q_EMIT idle.enabledFromEffect(false);
+    check(status->text() == TrayWindow::tr("Effect off"), "footer: switched off");
+    check(enabled->text() == TrayWindow::tr("Disabled"), "switch label: off");
+    enabled->click();
+    check(status->text() == TrayWindow::tr("Effect active"), "footer follows a click");
+    check(enabled->text() == TrayWindow::tr("Enabled"), "switch label: on");
+    enabled->click();
+    Q_EMIT idle.availableChanged(false);
+    check(status->text() == TrayWindow::tr("Effect not loaded"), "not loaded wins over off");
+
     if (s_failures == 0) {
         std::printf("tray logic guarantees: OK\n");
     }
