@@ -67,28 +67,31 @@ monitor's game keeps its look.
   shown as "Dolphin" automatically; your own string overrides). Matching
   always uses the pattern.
 - **Tray**: state pulls are async with a bounded timeout — a busy or
-  wedged compositor cannot freeze the tray UI; list with friendly names
-  and `[+RGB …]` badge; *From last
-  focused…* pre-fills the app id of the last-used window (two clicks to
-  enroll a game); double-click opens the editor window (sliders + presets
-  0/25/50/75/100/125/150/175/200% + Reset RGB); every slider percentage has a small
-  circular **↺** button that restores only that slider to its default (100%)
-  — global vibrance, each RGB channel and each slider in the profile editor;
-  **Apply** commits live, **OK** closes
-  (confirming if something is unapplied; a never-applied new profile is
-  saved silently on OK); the dialog hides features the running effect build
-  cannot do. The window is drawn as theme-derived cards (colours come from
-  the active `QPalette`, so light/dark schemes and live scheme switches are
-  followed) and the profiles pane shows a short empty state until the first
-  rule exists. The R/G/B rows use semantic channel colours (adapting toward
-  the foreground until they reach WCAG AA on the card, so they stay legible
-  on light themes); presets are one segmented control with exactly one
-  active segment while the value is a preset; the hotkey field's *Clear* is
-  a compact icon action. *Enabled* and every *Behaviour* option are on/off
-  switches drawn from the same palette: the whole row is the hit target,
-  Space and Enter toggle, focus is a visible ring that does not move the
-  layout, and a disabled switch dims without hiding the knob. There is no
-  animation, so no repaint loop and no motion to suppress.
+  wedged compositor cannot freeze the tray UI. The *App profiles* page lists
+  each profile with the app's icon, its name, the pattern (plus the RGB gains
+  when it has any) and its vibrance. *Add from last used window* pre-fills
+  the app id of that window (two clicks to enroll a game); a click or Enter
+  opens the editor, Delete removes the selected profile. The editor has the
+  same cards as *Global Color*: **Apply** commits live, **OK** closes
+  (confirming if something is unapplied; a never-applied new profile is saved
+  silently on OK) and **Remove profile** deletes an existing one. It hides
+  features the running effect build cannot do.
+- **Sliders**: the vibrance groove runs through the spectrum in order (red to
+  violet) and rises from grey at 0%, with the part past the handle dimmed.
+  Drag it, click one of the marks (0/50/100/150/200%), type the percentage,
+  or use the arrow keys (1%) and Page Up/Down (25%). The *Color balance*
+  sliders fill from their neutral middle (100%), so an untouched channel
+  shows no fill. Each value has a small circular **↺** button that appears
+  once it differs from 100% and restores only that value; *Reset* restores
+  all three channels.
+- **Look**: cards, sidebar and controls take their colours from the active
+  `QPalette`, so light/dark schemes and live scheme switches are followed.
+  The channel colours adapt toward the foreground until they reach WCAG AA on
+  the card. *Enabled* and every *Behaviour* option are on/off switches: the
+  whole row is the hit target, Space and Enter toggle, focus is a visible
+  ring that does not move the layout, and a disabled switch dims without
+  hiding the knob. There is no animation, so no repaint loop and no motion to
+  suppress.
 - **Persistence**: `[Effect-wayvibrance][WayVibranceAppRules]` in `kwinrc`.
 - **Limits** (local-DoS containment): at most 64 profiles, pattern up to
   128 characters, display name up to 64; the effect, the tray dialog and the
@@ -117,6 +120,8 @@ monitor's game keeps its look.
 
 ## Hotkey & behaviour settings
 
+Both live on the window's *Settings* page.
+
 - **Global hotkey**: unbound by default (we don't fight Plasma's shortcuts).
   Click the *Global hotkey* field and press a combination — applied and
   persisted immediately (in `wayvibrancerc`, re-registered with KGlobalAccel
@@ -134,7 +139,7 @@ monitor's game keeps its look.
 
 ## Menu, About & update checking
 
-The tray window carries a **Menu** entry with two actions (also available from
+The **☰** button at the bottom of the sidebar has two actions (also available from
 the tray icon's context menu, so they work with the window hidden):
 
 - **About Way Vibrance** — a small dialog with the project's purpose, the
@@ -230,7 +235,7 @@ manifest nor a planted `bin ->` symlink can smuggle unrelated paths into
 | Live adjustment | driver API | D-Bus `org.wayvibrance` | ✅ |
 | Persistence | registry | `kwinrc` | ✅ |
 | Tray + autostart | ✅ | ✅ | ✅ |
-| Presets | profiles | 0/25/50/75/100/125/150/175/200% | ✅ |
+| Presets | profiles | tray menu, 0/25/50/75/100/125/150/175/200% | ✅ |
 | Toggle hotkey | ✅ | KGlobalAccel, key configurable | ✅ |
 | Apply only to one monitor | — (profile-based) | "primary monitor" mode (picked output) | ✅ |
 | Auto per-app/game profiles | ✅ (window focus) | per-window rules (`app:`/`title:` globs) — applies even unfocused | ✅ |
@@ -267,7 +272,7 @@ manifest nor a planted `bin ->` symlink can smuggle unrelated paths into
 Everything runs in **userspace**:
 - no daemons, no kernel modules, no telemetry;
 - no network access by default: the only request is the on-demand
-  **Menu → Check for Updates**, which queries `api.github.com` for the latest
+  **☰ menu → Check for Updates**, which queries `api.github.com` for the latest
   release tag and sends nothing but a generic `User-Agent` (no identifiers,
   no usage data, no background polling);
 - D-Bus on the **session bus only** (`org.wayvibrance` service + the tray's
