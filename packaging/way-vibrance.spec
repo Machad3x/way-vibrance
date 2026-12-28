@@ -33,6 +33,7 @@ BuildRequires:  wayland-devel
 
 Requires:       plasma-workspace
 Requires:       kf6-kglobalaccel
+Requires:       qt6-qtsvg
 # Standard dialog buttons (OK, Cancel…) in the user's language.
 Recommends:     qt6-qttranslations
 
