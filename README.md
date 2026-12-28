@@ -90,7 +90,7 @@ Installed a **package** instead? Use your package manager:
   differs from 100% and restores just that one. Everything follows the system
   light/dark colour scheme and works from the keyboard.
 - **Tray menu**: on/off, quick vibrance presets (0–200% in steps of 25) and
-  autostart.
+  autostart. The icon turns grey while the effect is off.
 - **CLI**: `wayvibrance --help` shows everything
   (`wayvibrance 1.5`, `toggle`, `rgb …`, `primary …`, `app list|set|del|name|reset|focused`).
 

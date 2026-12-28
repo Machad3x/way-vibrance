@@ -151,18 +151,48 @@ int main(int argc, char **argv)
     // Footer and switch label: loaded and switched on are different things.
     auto *enabled = window.findChild<QCheckBox *>(QStringLiteral("wvEnabled"));
     auto *status = window.findChild<QLabel *>(QStringLiteral("wvStatus"));
+    const auto *globalSlider = static_cast<wvslider::PaintedSlider *>(window.findChildren<QSlider *>().first());
+    int statusSignals = 0;
+    QObject::connect(&window, &TrayWindow::statusChanged, [&statusSignals] { ++statusSignals; });
     check(status->text() == TrayWindow::tr("Effect not loaded"), "footer: not loaded");
+    check(!window.effectActive(), "not active while not loaded");
     Q_EMIT idle.availableChanged(true);
     check(status->text() == TrayWindow::tr("Effect active"), "footer: active");
+    check(window.effectActive() && !globalSlider->isFaded(), "active: full colours");
     Q_EMIT idle.enabledFromEffect(false);
     check(status->text() == TrayWindow::tr("Effect off"), "footer: switched off");
     check(enabled->text() == TrayWindow::tr("Disabled"), "switch label: off");
+    check(!window.effectActive() && statusSignals == 2, "the tray icon hears about it");
+    check(globalSlider->isFaded() && globalSlider->isEnabled(), "off: faded but adjustable");
     enabled->click();
     check(status->text() == TrayWindow::tr("Effect active"), "footer follows a click");
+    check(!globalSlider->isFaded(), "colours come back when switched on");
     check(enabled->text() == TrayWindow::tr("Enabled"), "switch label: on");
     enabled->click();
     Q_EMIT idle.availableChanged(false);
     check(status->text() == TrayWindow::tr("Effect not loaded"), "not loaded wins over off");
+
+    // Maximized: the content stops growing and stays centred.
+    window.resize(1920, 1000);
+    window.show();
+    app.processEvents();
+    const auto *content = window.findChild<QWidget *>(QStringLiteral("wvContent"));
+    const int left = content->x() - nav->window()->findChild<QWidget *>(QStringLiteral("wvSidebar"))->width();
+    const int right = window.centralWidget()->width() - content->geometry().right() - 1;
+    check(content->width() == content->maximumWidth(), "content width is capped");
+    check(qAbs(left - right) <= 1, "content is centred");
+    window.resize(window.minimumSizeHint());
+    app.processEvents();
+    check(content->geometry().right() + 1 == window.centralWidget()->width(),
+          "a small window gives the content everything");
+    window.hide();
+
+    // Tray icon: greyed out while the effect is off.
+    QPixmap red(22, 22);
+    red.fill(Qt::red);
+    const QColor off = fadedIcon(QIcon(red)).pixmap(22, 22).toImage().pixelColor(11, 11);
+    check(off.red() == off.green() && off.green() == off.blue() && off.alpha() < 255,
+          "the inactive icon is grey and faded");
 
     if (s_failures == 0) {
         std::printf("tray logic guarantees: OK\n");

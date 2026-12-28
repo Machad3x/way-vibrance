@@ -36,6 +36,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHelpEvent>
+#include <QImage>
 #include <QKeyEvent>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1018,6 +1019,31 @@ static QIcon profileIcon(const QString &prefixedPattern)
 // Building blocks shared by the main window and the profile dialog
 // ---------------------------------------------------------------------------
 
+/** Grey, half transparent copy of @p icon. */
+static QIcon fadedIcon(const QIcon &icon)
+{
+    QIcon faded;
+    for (int size : {16, 22, 24, 32, 48, 64}) {
+        QImage image = icon.pixmap(QSize(size, size), 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < image.height(); ++y) {
+            auto *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+            for (int x = 0; x < image.width(); ++x) {
+                const int grey = qGray(line[x]);
+                line[x] = qRgba(grey, grey, grey, qAlpha(line[x]) * 55 / 100);
+            }
+        }
+        faded.addPixmap(QPixmap::fromImage(image));
+    }
+    return faded;
+}
+
+/** System tray icon: greyed out unless the effect is active. */
+static QIcon trayIcon(bool active)
+{
+    const QIcon icon = QIcon::fromTheme(QStringLiteral("preferences-desktop-color"));
+    return active || icon.isNull() ? icon : fadedIcon(icon);
+}
+
 /** Card surface; colours come from the application sheet (wvCard). */
 static QFrame *createCard(QWidget *parent)
 {
@@ -1562,10 +1588,19 @@ public:
         columns->setSpacing(0);
         columns->addWidget(createSidebar(central));
 
-        auto *content = new QVBoxLayout();
+        // Capped and centred, so a maximized window does not stretch the
+        // sliders across the whole screen.
+        auto *column = new QWidget(central);
+        column->setObjectName(QStringLiteral("wvContent"));
+        column->setMaximumWidth(kMaxContentWidth);
+        auto *content = new QVBoxLayout(column);
         content->setContentsMargins(24, 20, 24, 20);
         content->setSpacing(16);
-        columns->addLayout(content, 1);
+        // The column takes all the width up to its cap; the spacers share
+        // whatever is left beyond it.
+        columns->addStretch(1);
+        columns->addWidget(column, 1000);
+        columns->addStretch(1);
 
         // Only shown while the effect is missing: what happened and the way
         // out, above whichever page is open.
@@ -2123,6 +2158,9 @@ private:
     {
         const bool on = m_enabledCheck->isChecked();
         m_enabledCheck->setText(on ? tr("Enabled") : tr("Disabled"));
+        for (QSlider *slider : {m_slider, m_redSlider, m_greenSlider, m_blueSlider}) {
+            static_cast<wvslider::PaintedSlider *>(slider)->setFaded(!on);
+        }
         if (!m_effectAvailable) {
             m_statusLabel->setText(tr("Effect not loaded"));
         } else {
@@ -2134,6 +2172,7 @@ private:
         // The sheet selects on that property, which needs a new polish.
         m_statusDot->style()->unpolish(m_statusDot);
         m_statusDot->style()->polish(m_statusDot);
+        Q_EMIT statusChanged();
     }
 
     void showEffectState(bool available)
@@ -2353,6 +2392,10 @@ private:
     QStringList m_profileEntries;
 
 public:
+    /** Loaded in KWin and switched on: the screen shows the chosen values. */
+    bool effectActive() const { return m_effectAvailable && m_enabledCheck->isChecked(); }
+    QString statusText() const { return m_statusLabel->text(); }
+
     void setAutostartChecked(bool on)
     {
         if (m_autostartCheck) {
@@ -2497,8 +2540,12 @@ public:
 
 Q_SIGNALS:
     void autostartChanged(bool enabled);
+    /** effectActive() or statusText() may have changed. */
+    void statusChanged();
 
 private:
+    static constexpr int kMaxContentWidth = 860;
+
     QLabel *m_statusDot = nullptr;
     QLabel *m_statusLabel = nullptr;
     wvswitch::Switch *m_enabledCheck = nullptr;
@@ -2661,7 +2708,7 @@ int main(int argc, char *argv[])
 
     TrayWindow window(&controller);
 
-    auto *icon = new QSystemTrayIcon(QIcon::fromTheme(QStringLiteral("preferences-desktop-color")), &app);
+    auto *icon = new QSystemTrayIcon(trayIcon(window.effectActive()), &app);
     auto *menu = new QMenu(&window);
 
     auto *openAction = menu->addAction(QIcon::fromTheme(QStringLiteral("preferences-desktop-color")),
@@ -2721,13 +2768,30 @@ int main(int argc, char *argv[])
     auto *quitAction = menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), QObject::tr("Quit"));
     QObject::connect(quitAction, &QAction::triggered, &app, &QApplication::quit);
 
-    QObject::connect(&controller, &VibranceController::vibranceFromEffect, icon, [icon](double value) {
-        icon->setToolTip(QStringLiteral("Way Vibrance — %1%")
-                             .arg(static_cast<int>(qRound(value * 100.0))));
+    // Icon and tooltip tell whether the effect is on without opening the
+    // window; the tooltip says it in words, not by colour alone.
+    int trayPercent = -1; // unknown until the effect answers
+    const auto updateToolTip = [icon, &window, &trayPercent] {
+        QString text = QStringLiteral("Way Vibrance");
+        if (!window.effectActive()) {
+            text += QStringLiteral(" — ") + window.statusText();
+        } else if (trayPercent >= 0) {
+            text += QStringLiteral(" — %1%").arg(trayPercent);
+        }
+        icon->setToolTip(text);
+    };
+    QObject::connect(&window, &TrayWindow::statusChanged, icon, [icon, &window, updateToolTip] {
+        icon->setIcon(trayIcon(window.effectActive()));
+        updateToolTip();
+    });
+    QObject::connect(&controller, &VibranceController::vibranceFromEffect, icon,
+                     [updateToolTip, &trayPercent](double value) {
+        trayPercent = static_cast<int>(qRound(value * 100.0));
+        updateToolTip();
     });
 
     icon->setContextMenu(menu);
-    icon->setToolTip(QStringLiteral("Way Vibrance"));
+    updateToolTip();
     icon->show();
     QObject::connect(icon, &QSystemTrayIcon::activated, &window, [&window](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger) {

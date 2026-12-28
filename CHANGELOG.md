@@ -29,6 +29,12 @@ All notable changes to Way Vibrance are documented here. Format based on
   (so does the Delete key), and a white mark on its vibrance bar at the exact
   percentage.
 - The hotkey hint is no longer cut off.
+- A maximized window keeps its content centred at a comfortable width instead
+  of stretching the sliders across the screen.
+- The tray icon turns grey, and its tooltip says why, while the effect is off
+  or not loaded.
+- The sliders on *Global Color* fade while the effect is switched off; they can
+  still be adjusted.
 
 ## [0.6.8] - 2026-12-28
 

@@ -101,6 +101,17 @@ public:
         return minimum() + qRound(ratio * (maximum() - minimum()));
     }
 
+    /// Fades the colours while the effect is switched off: the slider can still
+    /// be adjusted, but nothing it shows reaches the screen.
+    void setFaded(bool faded)
+    {
+        if (m_faded != faded) {
+            m_faded = faded;
+            update();
+        }
+    }
+    bool isFaded() const { return m_faded; }
+
 protected:
     bool isMirrored() const { return layoutDirection() == Qt::RightToLeft; }
 
@@ -167,11 +178,21 @@ protected:
             painter.drawEllipse(center, radius + 2.5, radius + 2.5);
         }
         painter.setPen(QPen(theme.groove, 1.0));
-        painter.setBrush(isEnabled() ? fill : theme.groove);
+        painter.setBrush(isEnabled() ? shade(theme, fill) : theme.groove);
         painter.drawEllipse(center, radius, radius);
     }
 
+    /// @p color as it is painted right now. Opaque, so that the groove does
+    /// not show through the handle.
+    QColor shade(const wvstyle::ThemeColors &theme, const QColor &color) const
+    {
+        return m_faded ? wvstyle::blend(theme.card, color, 0.45) : color;
+    }
+
     static constexpr int kPad = 14;
+
+private:
+    bool m_faded = false;
 };
 
 class VibranceSlider : public PaintedSlider
@@ -258,8 +279,10 @@ protected:
 
         const QRectF groove(kPad, grooveY() - kGroove / 2.0, width() - 2 * kPad, kGroove);
         const qreal range = qMax(1, maximum() - minimum());
+        painter.setOpacity(isFaded() ? 0.3 : 1.0);
         paintGroove(painter, groove, (value() - minimum()) / range, theme.card, isMirrored(),
                     isEnabled());
+        painter.setOpacity(1.0);
         paintHandle(painter, theme, QColor(Qt::white), 9.0);
 
         painter.setFont(font());
@@ -311,7 +334,7 @@ protected:
         painter.setBrush(theme.groove);
         painter.drawRoundedRect(QRectF(kPad, y - 2.0, width() - 2 * kPad, 4.0), 2.0, 2.0);
         painter.drawRect(QRectF(middle - 0.75, y - 7.0, 1.5, 14.0));
-        painter.setBrush(accent);
+        painter.setBrush(shade(theme, accent));
         painter.drawRect(QRectF(qMin(middle, handle), y - 2.0, qAbs(handle - middle), 4.0));
         paintHandle(painter, theme, accent, 7.5);
     }
