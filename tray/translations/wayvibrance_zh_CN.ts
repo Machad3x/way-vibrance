@@ -246,12 +246,20 @@
         <translation>菜单</translation>
     </message>
     <message>
+        <source>Disabled</source>
+        <translation>停用</translation>
+    </message>
+    <message>
         <source>Effect active</source>
         <translation>特效运行中</translation>
     </message>
     <message>
         <source>Effect not loaded</source>
         <translation>特效未载入</translation>
+    </message>
+    <message>
+        <source>Effect off</source>
+        <translation>特效已关闭</translation>
     </message>
     <message>
         <source>%1, RGB %2/%3/%4</source>

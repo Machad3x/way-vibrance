@@ -1539,7 +1539,11 @@ public:
                                            tr("Applies to every window without its own profile."),
                                            &colorHeader);
         m_enabledCheck = new wvswitch::Switch(tr("Enabled"), m_pages);
+        m_enabledCheck->setObjectName(QStringLiteral("wvEnabled"));
         m_enabledCheck->setChecked(true);
+        // The visible label follows the state; a screen reader already
+        // announces checked/unchecked, so its name has to stay the same.
+        m_enabledCheck->setAccessibleName(tr("Enabled"));
         // Next to the title instead of spanning a card row.
         m_enabledCheck->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         colorHeader->addWidget(m_enabledCheck, 0, Qt::AlignVCenter);
@@ -1890,6 +1894,7 @@ public:
             }
         });
         connect(m_enabledCheck, &QCheckBox::toggled, this, [controller, this](bool enabled) {
+            updateStatus();
             if (!m_updatingFromEffect) {
                 controller->requestVibranceEnabled(enabled);
             }
@@ -2014,6 +2019,7 @@ private:
 
         m_statusDot = new QLabel(QStringLiteral("●"), sidebar);
         m_statusLabel = new QLabel(sidebar);
+        m_statusLabel->setObjectName(QStringLiteral("wvStatus"));
         auto *footer = new QHBoxLayout();
         footer->setContentsMargins(8, 0, 0, 0);
         footer->setSpacing(6);
@@ -2057,13 +2063,28 @@ private:
         m_nav->item(ProfilesPage)->setHidden(!visible);
     }
 
-    void showEffectState(bool available)
+    /** Sidebar footer and switch label: loaded in KWin and switched on? */
+    void updateStatus()
     {
-        m_statusLabel->setText(available ? tr("Effect active") : tr("Effect not loaded"));
-        m_statusDot->setProperty("wvState", available ? QStringLiteral("ok") : QStringLiteral("off"));
+        const bool on = m_enabledCheck->isChecked();
+        m_enabledCheck->setText(on ? tr("Enabled") : tr("Disabled"));
+        if (!m_effectAvailable) {
+            m_statusLabel->setText(tr("Effect not loaded"));
+        } else {
+            m_statusLabel->setText(on ? tr("Effect active") : tr("Effect off"));
+        }
+        m_statusDot->setProperty("wvState", !m_effectAvailable ? QStringLiteral("missing")
+                                     : on                      ? QStringLiteral("on")
+                                                               : QStringLiteral("off"));
         // The sheet selects on that property, which needs a new polish.
         m_statusDot->style()->unpolish(m_statusDot);
         m_statusDot->style()->polish(m_statusDot);
+    }
+
+    void showEffectState(bool available)
+    {
+        m_effectAvailable = available;
+        updateStatus();
         m_noticeLabel->setText(tr("The effect is not loaded in KWin."));
         m_effectNotice->setVisible(!available);
         setEffectControlsEnabled(available);
@@ -2360,6 +2381,7 @@ private:
     QComboBox *m_languageCombo = nullptr;
     QKeySequenceEdit *m_shortcutEdit = nullptr;
     QLabel *m_shortcutInfo = nullptr;
+    bool m_effectAvailable = false;
     bool m_updatingFromEffect = false;
     bool m_updatingRGB = false;
     bool m_updatingShortcut = false;

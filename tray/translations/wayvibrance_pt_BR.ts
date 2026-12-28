@@ -246,12 +246,20 @@
         <translation>Menu</translation>
     </message>
     <message>
+        <source>Disabled</source>
+        <translation>Desativado</translation>
+    </message>
+    <message>
         <source>Effect active</source>
         <translation>Efeito ativo</translation>
     </message>
     <message>
         <source>Effect not loaded</source>
         <translation>Efeito não carregado</translation>
+    </message>
+    <message>
+        <source>Effect off</source>
+        <translation>Efeito desligado</translation>
     </message>
     <message>
         <source>%1, RGB %2/%3/%4</source>
