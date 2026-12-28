@@ -23,7 +23,7 @@ equivalent to driver vibrance.
   zero extra GPU cost
 - Configurable global hotkey, monitor picker for "only primary monitor"
 - Interface in English, Brazilian Portuguese and Simplified Chinese, following
-  the system language (the CLI is English only)
+  the system language or your choice in *Settings* (the CLI is English only)
 - CLI, persistent state (`kwinrc`), and a **userspace-only, no-network,
   no-daemon** footprint
 - Full guide, D-Bus API and every detail: **[docs/FEATURES.md](docs/FEATURES.md)**
@@ -85,7 +85,7 @@ Installed a **package** instead? Use your package manager:
 - **Window**: a sidebar with three pages. *Global Color* has the vibrance
   slider and the red/green/blue balance, *App profiles* lists the apps with
   their own values (click one to edit it), and *Settings* has the hotkey,
-  startup options and monitor picker. Drag a slider, click a percentage mark
+  startup options, monitor picker and language. Drag a slider, click a percentage mark
   or type the number; the small circular **↺** button appears once a value
   differs from 100% and restores just that one. Everything follows the system
   light/dark colour scheme and works from the keyboard.

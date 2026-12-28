@@ -230,6 +230,14 @@
         <translation>Configurações</translation>
     </message>
     <message>
+        <source>Language</source>
+        <translation>Idioma</translation>
+    </message>
+    <message>
+        <source>Same as system</source>
+        <translation>Igual ao do sistema</translation>
+    </message>
+    <message>
         <source>Sections</source>
         <translation>Seções</translation>
     </message>

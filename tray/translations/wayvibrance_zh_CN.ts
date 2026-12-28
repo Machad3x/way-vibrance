@@ -230,6 +230,14 @@
         <translation>设置</translation>
     </message>
     <message>
+        <source>Language</source>
+        <translation>语言</translation>
+    </message>
+    <message>
+        <source>Same as system</source>
+        <translation>跟随系统</translation>
+    </message>
+    <message>
         <source>Sections</source>
         <translation>页面</translation>
     </message>

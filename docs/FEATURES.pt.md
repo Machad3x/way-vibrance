@@ -126,7 +126,7 @@ no segundo monitor mantêm o visual.
 
 ## Hotkey & configurações de comportamento
 
-Ambas ficam na página *Configurações* da janela.
+Tudo isto fica na página *Configurações* da janela.
 
 - **Hotkey global**: sem vínculo padrão (não brigamos com os atalhos do
   Plasma). Clique no campo *Atalho global* e digite a combinação — aplicada e
@@ -142,6 +142,9 @@ Ambas ficam na página *Configurações* da janela.
   esmaecido e desabilitado enquanto a opção está desligada, para o cartão
   nunca saltar (seleciona por nome de conector, ex.: `DP-1`; "Automático" =
   primeira saída do KWin; a lista atualiza em hotplug).
+- **Idioma**: *Igual ao do sistema* (padrão), English, Português (Brasil) ou
+  简体中文. O app se reinicia para aplicar a mudança e reabre nesta página; as
+  suas cores não são afetadas.
 
 ## Menu, Sobre e verificação de atualizações
 
@@ -195,7 +198,7 @@ Serialização de perfis: `kind:padrão|vibrância[|r,g,b[|nome]]`
 | Arquivo | Conteúdo |
 |---|---|
 | `~/.config/kwinrc` | `[Effect-wayvibrance]`: `Vibrance`, `Enabled`, `PrimaryOnly`, `PrimaryOutput`, `RedGain/GreenGain/BlueGain`; subgrupo `[WayVibranceAppRules]` com uma entrada percent-encoded por perfil |
-| `~/.config/wayvibrancerc` | hotkey (`[Shortcuts] GlobalToggleShortcut`) e `[General] StartHidden` |
+| `~/.config/wayvibrancerc` | hotkey (`[Shortcuts] GlobalToggleShortcut`) e `[General] StartHidden`, `Language` |
 | `~/.config/autostart/org.kde.wayvibrance-tray.desktop` | toggle de autostart |
 
 `scripts/uninstall.sh [--prefix PATH] [--purge-config] [--dry-run]` remove

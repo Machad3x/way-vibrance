@@ -47,10 +47,11 @@
 
 ## 快捷键与行为设置
 
-两者都位于窗口的*设置*页面。
+以下设置都位于窗口的*设置*页面。
 
 - **全局快捷键**：默认未设置（我们不与 Plasma 的快捷键冲突）。点击*全局快捷键*输入框并按下组合键 —— 立即应用并保存（保存在 `wayvibrancerc` 中，每次会话都会向 KGlobalAccel 重新注册），带有冲突检测和“清除”按钮。也可以在*系统设置 → 快捷键 → 应用程序 → Way Vibrance* 中编辑（在那里的更改会同步回来）。需要托盘程序处于运行状态 —— 请启用*随 Plasma 启动*。
 - **行为**（每项一个开关）：*启动时直接最小化到系统托盘*、*随 Plasma 启动*（自动启动，在 Plasma 的自动启动设置中显示正确的图标）、*仅作用于主显示器* —— 调色只作用于**所选的输出**：开关下方有一个*主显示器*下拉列表，选项关闭时会变淡并禁用，因此卡片不会跳动（按接口名称选择，例如 `DP-1`；“自动” = KWin 的第一个输出；热插拔时列表会刷新）。
+- **语言**：*跟随系统*（默认）、English、Português (Brasil) 或简体中文。应用会自动重启以应用更改，并重新打开此页面；您的颜色设置不受影响。
 
 ## 菜单、关于与更新检查
 
@@ -93,7 +94,7 @@ wayvibrance app list|set|del|name|reset|focused
 | 文件 | 内容 |
 |---|---|
 | `~/.config/kwinrc` | `[Effect-wayvibrance]`：`Vibrance`、`Enabled`、`PrimaryOnly`、`PrimaryOutput`、`RedGain/GreenGain/BlueGain`；子组 `[WayVibranceAppRules]`，每个配置对应一个百分号编码的条目 |
-| `~/.config/wayvibrancerc` | 快捷键（`[Shortcuts] GlobalToggleShortcut`）和 `[General] StartHidden` |
+| `~/.config/wayvibrancerc` | 快捷键（`[Shortcuts] GlobalToggleShortcut`）和 `[General] StartHidden`、`Language` |
 | `~/.config/autostart/org.kde.wayvibrance-tray.desktop` | 自动启动开关 |
 
 `scripts/uninstall.sh [--prefix PATH] [--purge-config] [--dry-run]` 移除手动安装的版本，并先热卸载特效；每个待删除项（包括构建清单，以及先行规范化的符号链接解析路径和更改了根目录的路径）在删除之前都会对照真实前缀和文件白名单进行验证，因此无论是被篡改的工作区清单，还是被植入的 `bin ->` 符号链接，都无法将无关路径混入 `sudo rm`。通过软件包安装的版本请使用包管理器卸载。

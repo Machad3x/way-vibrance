@@ -120,7 +120,7 @@ monitor's game keeps its look.
 
 ## Hotkey & behaviour settings
 
-Both live on the window's *Settings* page.
+All of these live on the window's *Settings* page.
 
 - **Global hotkey**: unbound by default (we don't fight Plasma's shortcuts).
   Click the *Global hotkey* field and press a combination — applied and
@@ -136,6 +136,9 @@ Both live on the window's *Settings* page.
   the switch, faded and disabled while the option is off so the card never
   jumps (picks by connector name, e.g. `DP-1`; "Automatic" = KWin's first
   output; the picked output's list refreshes on hotplug).
+- **Language**: *Same as system* (default), English, Português (Brasil) or
+  简体中文. The app restarts itself to apply the change and reopens on this
+  page; your colours are not affected.
 
 ## Menu, About & update checking
 
@@ -188,7 +191,7 @@ Profile serialization: `kind:pattern|vibrance[|r,g,b[|display-name]]`
 | File | Contents |
 |---|---|
 | `~/.config/kwinrc` | `[Effect-wayvibrance]`: `Vibrance`, `Enabled`, `PrimaryOnly`, `PrimaryOutput`, `RedGain/GreenGain/BlueGain`; child group `[WayVibranceAppRules]` with one percent-encoded entry per profile |
-| `~/.config/wayvibrancerc` | hotkey (`[Shortcuts] GlobalToggleShortcut`) and `[General] StartHidden` |
+| `~/.config/wayvibrancerc` | hotkey (`[Shortcuts] GlobalToggleShortcut`) and `[General] StartHidden`, `Language` |
 | `~/.config/autostart/org.kde.wayvibrance-tray.desktop` | autostart toggle |
 
 `scripts/uninstall.sh [--prefix PATH] [--purge-config] [--dry-run]` removes

@@ -30,6 +30,16 @@ static void checkCatalog(const QStringList &languages, const char *expected)
     }
 }
 
+static void checkChoice(const QString &choice, const QStringList &languages, const char *expected)
+{
+    const QString actual = wvi18n::catalogForChoice(choice, languages);
+    if (actual != QLatin1String(expected)) {
+        std::fprintf(stderr, "FAIL catalogForChoice(%s) -> '%s', expected '%s'\n",
+                     qPrintable(choice), qPrintable(actual), expected);
+        ++s_failures;
+    }
+}
+
 /** %1-style placeholders and HTML tags, order-independent. */
 static QStringList markers(const QString &text)
 {
@@ -94,6 +104,13 @@ int main(int argc, char **argv)
     checkCatalog({QStringLiteral("de-DE")}, "");
     checkCatalog({QStringLiteral("C")}, "");
     checkCatalog({}, "");
+
+    const QStringList portuguese{QStringLiteral("pt-BR")};
+    checkChoice(QStringLiteral("en"), portuguese, "");
+    checkChoice(QStringLiteral("zh_CN"), portuguese, "zh_CN");
+    checkChoice(QStringLiteral("pt_BR"), {QStringLiteral("en-US")}, "pt_BR");
+    checkChoice(QString(), portuguese, "pt_BR");
+    checkChoice(QStringLiteral("nonsense"), portuguese, "pt_BR");
 
     const QDir dir(QStringLiteral(WV_TRANSLATIONS_DIR));
     const QStringList files = dir.entryList({QStringLiteral("*.ts")}, QDir::Files);

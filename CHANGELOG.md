@@ -8,7 +8,7 @@ All notable changes to Way Vibrance are documented here. Format based on
 
 ### Added
 - Interface in Brazilian Portuguese and Simplified Chinese, following the
-  system language. Building now needs the Qt Linguist tools (`qt6-tools` on
+  system language or the new *Language* option in *Settings*. Building now needs the Qt Linguist tools (`qt6-tools` on
   Arch, `qt6-tools-dev` + `qt6-l10n-tools` on Debian/Ubuntu,
   `qt6-qttools-devel` on Fedora).
 - Documentation in Simplified Chinese; the Portuguese docs caught up with the

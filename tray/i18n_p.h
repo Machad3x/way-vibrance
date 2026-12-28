@@ -49,10 +49,22 @@ inline QString catalogFor(const QStringList &uiLanguages)
     return QString();
 }
 
-/** Installs the app catalog plus Qt's own (OK, Cancel, Apply…). */
-inline void installTranslators(QCoreApplication *app)
+/** Values of the Language setting; anything else follows the system. */
+inline QStringList languageChoices()
 {
-    const QString catalog = catalogFor(QLocale::system().uiLanguages());
+    return {QStringLiteral("en"), QStringLiteral("pt_BR"), QStringLiteral("zh_CN")};
+}
+
+/** Catalog for the Language setting, falling back to the system's languages. */
+inline QString catalogForChoice(const QString &choice, const QStringList &uiLanguages)
+{
+    return languageChoices().contains(choice) ? catalogFor({choice}) : catalogFor(uiLanguages);
+}
+
+/** Installs the app catalog plus Qt's own (OK, Cancel, Apply…). */
+inline void installTranslators(QCoreApplication *app, const QString &choice)
+{
+    const QString catalog = catalogForChoice(choice, QLocale::system().uiLanguages());
     if (catalog.isEmpty()) {
         return;
     }

@@ -23,7 +23,7 @@ visualmente equivalente à vibrância de driver.
   sem foco) com custo extra de GPU zero
 - Hotkey global configurável, seletor de monitor para "só o monitor primário"
 - Interface em inglês, português do Brasil e chinês simplificado, conforme o
-  idioma do sistema (a CLI é só em inglês)
+  idioma do sistema ou a escolha em *Configurações* (a CLI é só em inglês)
 - CLI, estado persistente (`kwinrc`) e pegada **só em espaço do usuário: sem
   daemon, sem telemetria** (a única requisição de rede é a verificação de
   atualizações que você dispara no menu ☰ → Verificar atualizações)
@@ -86,7 +86,8 @@ Instalou via **pacote**? Use o gerenciador da sua distro:
 - **Janela**: uma barra lateral com três páginas. *Cor global* tem o controle
   de vibrância e o equilíbrio de vermelho/verde/azul, *Perfis por aplicativo*
   lista os apps com valores próprios (clique em um para editar) e
-  *Configurações* reúne o atalho, as opções de início e o seletor de monitor.
+  *Configurações* reúne o atalho, as opções de início, o seletor de monitor e
+  o idioma.
   Arraste o controle, clique em uma marca de porcentagem ou digite o número; o
   pequeno botão circular **↺** aparece quando o valor difere de 100% e
   restaura só ele. Tudo segue o tema claro/escuro do sistema e funciona pelo
