@@ -282,6 +282,22 @@
         <translation>点击可编辑，按 Delete 键可移除。</translation>
     </message>
     <message>
+        <source>Resume profile</source>
+        <translation>恢复配置</translation>
+    </message>
+    <message>
+        <source>Pause profile</source>
+        <translation>暂停配置</translation>
+    </message>
+    <message>
+        <source>%1, paused</source>
+        <translation>%1，已暂停</translation>
+    </message>
+    <message>
+        <source>Click to edit. Press Space to pause or resume, Delete to remove.</source>
+        <translation>点击可编辑，按空格键可暂停或恢复，按 Delete 键可移除。</translation>
+    </message>
+    <message>
         <source>System-wide vibrance and per-channel RGB control for KDE Plasma on Wayland.&lt;br&gt;&lt;br&gt;A KWin effect plus a tray controller, talking to each other over D-Bus for flicker-free live adjustments.&lt;br&gt;&lt;br&gt;&lt;a href=&quot;https://github.com/Machad3x/way-vibrance&quot;&gt;github.com/Machad3x/way-vibrance&lt;/a&gt;</source>
         <translation>适用于 Wayland 上 KDE Plasma 的全局鲜艳度与 RGB 分通道控制。&lt;br&gt;&lt;br&gt;由 KWin 特效和托盘控制程序组成，两者通过 D-Bus 通信，实时调节且无闪烁。&lt;br&gt;&lt;br&gt;&lt;a href=&quot;https://github.com/Machad3x/way-vibrance&quot;&gt;github.com/Machad3x/way-vibrance&lt;/a&gt;</translation>
     </message>

@@ -73,7 +73,9 @@ monitor's game keeps its look.
   the colour bar. *Add from last used window* pre-fills
   the app id of that window (two clicks to enroll a game); a click or Enter
   opens the editor; the red trash can on each row, or Delete for the selected
-  one, removes the profile after asking. The editor has the
+  one, removes the profile after asking. The switch on each row (or Space)
+  pauses the profile: it keeps its values, but its windows use the next
+  matching profile or the global values until it is resumed. The editor has the
   same cards as *Global Color*: **Apply** commits live, **OK** closes
   (confirming if something is unapplied; a never-applied new profile is saved
   silently on OK) and **Remove profile** deletes an existing one. It hides
@@ -169,7 +171,7 @@ wayvibrance                     # current vibrance
 wayvibrance 1.25                # set vibrance (also: on/off/toggle/load)
 wayvibrance rgb 1.2 1 0.9       # channel gains (rgb reset, getrgb)
 wayvibrance primary on|off|get|outputs|output <name>|output-get
-wayvibrance app list|set|del|name|reset|focused
+wayvibrance app list|set|del|pause|resume|name|reset|focused
 ```
 
 ## D-Bus API
@@ -183,7 +185,7 @@ Service `org.wayvibrance`, object `/Vibrance`, interface `org.wayvibrance`.
 | `redGain`/`greenGain`/`blueGain` / `setRGBGains(r,g,b)` | `rgbGainsChanged(r,g,b)` |
 | `primaryOnly` / `setPrimaryOnly(b)` | `primaryOnlyChanged(b)` |
 | `primaryOutputName` / `setPrimaryOutputName(name)` / `screenList()` | `primaryOutputNameChanged(name)` |
-| `appRules` / `setAppRule(pat,v)` / `setAppRuleFull(pat,v,r,g,b)` / `setAppRuleName(pat,name)` / `removeAppRule(pat)` / `clearAppRules` / `lastFocusedAppId()` | `appRulesChanged(rules)` |
+| `appRules` / `setAppRule(pat,v)` / `setAppRuleFull(pat,v,r,g,b)` / `setAppRuleName(pat,name)` / `removeAppRule(pat)` / `clearAppRules` / `pausedAppRules` / `setAppRulePaused(pat,b)` / `lastFocusedAppId()` | `appRulesChanged(rules)` / `pausedAppRulesChanged(pats)` |
 
 Profile serialization: `kind:pattern|vibrance[|r,g,b[|display-name]]`
 (`kind` ∈ `app`,`title`; patterns and names never contain `|`).
@@ -192,7 +194,7 @@ Profile serialization: `kind:pattern|vibrance[|r,g,b[|display-name]]`
 
 | File | Contents |
 |---|---|
-| `~/.config/kwinrc` | `[Effect-wayvibrance]`: `Vibrance`, `Enabled`, `PrimaryOnly`, `PrimaryOutput`, `RedGain/GreenGain/BlueGain`; child group `[WayVibranceAppRules]` with one percent-encoded entry per profile |
+| `~/.config/kwinrc` | `[Effect-wayvibrance]`: `Vibrance`, `Enabled`, `PrimaryOnly`, `PrimaryOutput`, `RedGain/GreenGain/BlueGain`; child group `[WayVibranceAppRules]` with one percent-encoded entry per profile; `WayVibranceAppRuleOrder` and `WayVibranceAppRulesPaused` list their order and the paused ones |
 | `~/.config/wayvibrancerc` | hotkey (`[Shortcuts] GlobalToggleShortcut`) and `[General] StartHidden`, `Language` |
 | `~/.config/autostart/org.kde.wayvibrance-tray.desktop` | autostart toggle |
 

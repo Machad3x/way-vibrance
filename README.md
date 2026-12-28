@@ -92,7 +92,7 @@ Installed a **package** instead? Use your package manager:
 - **Tray menu**: on/off, quick vibrance presets (0–200% in steps of 25) and
   autostart. The icon turns grey while the effect is off.
 - **CLI**: `wayvibrance --help` shows everything
-  (`wayvibrance 1.5`, `toggle`, `rgb …`, `primary …`, `app list|set|del|name|reset|focused`).
+  (`wayvibrance 1.5`, `toggle`, `rgb …`, `primary …`, `app list|set|del|pause|resume|name|reset|focused`).
 
 ## Notes that matter
 

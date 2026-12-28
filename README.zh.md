@@ -55,7 +55,7 @@
 
 - **窗口**：侧边栏包含三个页面。*全局色彩*提供鲜艳度滑块和红/绿/蓝平衡，*应用配置*列出拥有单独数值的应用（点击即可编辑），*设置*包含快捷键、启动选项、显示器选择器和语言。可以拖动滑块、点击百分比刻度或直接输入数字；当数值不为 100% 时会出现小圆形 **↺** 按钮，只恢复该项数值。所有内容都跟随系统的浅色/深色配色方案，并可通过键盘操作。
 - **托盘菜单**：开启/关闭、鲜艳度快速预设（0–200%，每档 25%）和自动启动。特效关闭时，图标会变为灰色。
-- **命令行**：`wayvibrance --help` 显示全部用法（`wayvibrance 1.5`、`toggle`、`rgb …`、`primary …`、`app list|set|del|name|reset|focused`）。
+- **命令行**：`wayvibrance --help` 显示全部用法（`wayvibrance 1.5`、`toggle`、`rgb …`、`primary …`、`app list|set|del|pause|resume|name|reset|focused`）。
 
 ## 重要说明
 
