@@ -14,6 +14,8 @@ All notable changes to Way Vibrance are documented here. Format based on
 - Documentation in Simplified Chinese; the Portuguese docs caught up with the
   English ones.
 
+## [0.6.8] - 2026-12-28
+
 ### Fixed
 - Fullscreen windows no longer lose the vibrance to direct scanout: the effect
   now opts out of it while active.
