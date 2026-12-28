@@ -25,6 +25,7 @@ BuildRequires:  kf6-kcoreaddons-devel
 BuildRequires:  kf6-kdbusaddons-devel
 BuildRequires:  kf6-kglobalaccel-devel
 BuildRequires:  qt6-qtbase-devel
+BuildRequires:  cmake(Qt6LinguistTools)
 BuildRequires:  libepoxy-devel
 BuildRequires:  vulkan-headers
 BuildRequires:  libdrm-devel
@@ -32,6 +33,8 @@ BuildRequires:  wayland-devel
 
 Requires:       plasma-workspace
 Requires:       kf6-kglobalaccel
+# Standard dialog buttons (OK, Cancel…) in the user's language.
+Recommends:     qt6-qttranslations
 
 %description
 System-wide vibrance/saturation boost, per-channel RGB gains and

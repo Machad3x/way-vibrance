@@ -123,7 +123,7 @@ jobs:
           sudo apt-get -qq update
           sudo apt-get -qq install -y --no-install-recommends \
             cmake extra-cmake-modules \
-            qt6-base-dev libkf6config-dev libkf6coreaddons-dev \
+            qt6-base-dev qt6-tools-dev qt6-l10n-tools libkf6config-dev libkf6coreaddons-dev \
             libkf6dbusaddons-dev libkf6globalaccel-dev kwin-dev libdrm-dev
       - name: Configure and build
         run: |

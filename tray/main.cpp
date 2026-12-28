@@ -8,6 +8,7 @@
 // vibrance-gui. Talks to the "wayvibrance" KWin effect over D-Bus for
 // flicker-free live adjustments.
 
+#include "i18n_p.h"
 #include "resetbutton_p.h"
 #include "segmented_p.h"
 #include "style_p.h"
@@ -2221,6 +2222,9 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(QStringLiteral("wayvibrance"));
     QApplication::setApplicationDisplayName(QStringLiteral("Way Vibrance"));
     QApplication::setQuitOnLastWindowClosed(false);
+
+    // Before any widget exists: tr() is evaluated once, at construction.
+    wvi18n::installTranslators(&app);
 
     // One palette-derived sheet for the tray window and the profile dialog.
     // Applied before any widget exists so the first polish is already themed.

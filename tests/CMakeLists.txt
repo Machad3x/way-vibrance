@@ -49,6 +49,15 @@ target_link_libraries(version_test PRIVATE Qt6::Core)
 target_include_directories(version_test PRIVATE ${CMAKE_SOURCE_DIR}/tray)
 add_test(NAME version_test COMMAND version_test)
 
+# Versioned guarantee for the interface translations: language selection and
+# complete catalogs with intact placeholders.
+add_executable(i18n_test i18n_test.cpp)
+target_link_libraries(i18n_test PRIVATE Qt6::Core)
+target_include_directories(i18n_test PRIVATE ${CMAKE_SOURCE_DIR}/tray)
+target_compile_definitions(i18n_test PRIVATE
+    WV_TRANSLATIONS_DIR="${CMAKE_SOURCE_DIR}/tray/translations")
+add_test(NAME i18n_test COMMAND i18n_test)
+
 # Same guarantees under a 2x device pixel ratio: the focus ring is scaled by
 # the painter and the hit/knob geometry must not assume logical pixels.
 add_test(NAME switch_widget_test_hidpi COMMAND switch_widget_test)

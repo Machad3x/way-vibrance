@@ -4,6 +4,7 @@
 
 add_executable(wayvibrance-tray
     main.cpp
+    resetbutton_p.h
 )
 
 # common_limits.h lives at the repo root, not beside these sources.
@@ -23,6 +24,17 @@ target_link_libraries(wayvibrance-tray
         KF6::DBusAddons
         KF6::GlobalAccel
         KF6::ConfigCore
+)
+
+# Interface translations, embedded in the binary. After changing any tr()
+# text run `cmake --build build --target update_translations` and translate
+# the new entries; i18n_test fails while a catalog is incomplete.
+qt_add_translations(wayvibrance-tray
+    TS_FILES
+        translations/wayvibrance_pt_BR.ts
+        translations/wayvibrance_zh_CN.ts
+    RESOURCE_PREFIX /i18n
+    LUPDATE_OPTIONS -locations none -no-obsolete
 )
 
 install(TARGETS wayvibrance-tray DESTINATION ${KDE_INSTALL_BINDIR})

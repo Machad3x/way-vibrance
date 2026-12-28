@@ -2,9 +2,11 @@
 Type=Application
 Name=Way Vibrance
 GenericName=Vibrance control
-GenericName[pt_BR]=Controle de vibrance
+GenericName[pt_BR]=Controle de vibrância
+GenericName[zh_CN]=鲜艳度控制
 Comment=Adjust the desktop color vibrance (Wayland/KDE)
-Comment[pt_BR]=Ajuste a vivacidade de cores do desktop (Wayland/KDE)
+Comment[pt_BR]=Ajuste a vibrância das cores da área de trabalho (Wayland/KDE)
+Comment[zh_CN]=调节桌面色彩鲜艳度（Wayland/KDE）
 Exec=wayvibrance-tray
 Icon=preferences-desktop-color
 Terminal=false

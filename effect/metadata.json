@@ -7,6 +7,8 @@
         ],
         "Category": "Appearance",
         "Description": "System-wide digital vibrance and per-channel RGB gains (like NVIDIA Digital Vibrance) for KDE Plasma on Wayland, with per-app profiles",
+        "Description[pt_BR]": "Vibrância digital e ganhos RGB por canal em todo o sistema (como o NVIDIA Digital Vibrance) para o KDE Plasma no Wayland, com perfis por aplicativo",
+        "Description[zh_CN]": "适用于 Wayland 上 KDE Plasma 的全局数字鲜艳度与 RGB 分通道增益（类似 NVIDIA 数字振动控制），支持按应用配置",
         "EnabledByDefault": false,
         "Icon": "preferences-desktop-color",
         "Id": "wayvibrance",

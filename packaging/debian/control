@@ -18,6 +18,8 @@ Build-Depends:
  libwayland-dev,
  pkg-config,
  qt6-base-dev,
+ qt6-l10n-tools,
+ qt6-tools-dev,
  kwin-dev,
 Standards-Version: 4.6.2
 Homepage: https://github.com/Machad3x/way-vibrance
@@ -30,6 +32,8 @@ Depends:
  ${misc:Depends},
  kwin-wayland,
  plasma-workspace,
+Recommends:
+ qt6-translations-l10n,
 Description: digital vibrance, RGB gains and per-app profiles for KDE Plasma on Wayland
  System-wide vibrance/saturation boost, per-channel RGB gains and
  per-application profiles for the KDE Plasma desktop on Wayland — the
