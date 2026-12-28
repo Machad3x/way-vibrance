@@ -80,15 +80,15 @@ Installed a **package** instead? Use your package manager:
 
 ## Use
 
-- **Tray/window**: sliders for vibrance + RGB channels — each percentage has
-  a small circular **↺** button that restores just that slider to its default
-  (100%) — presets (0/25/50/75/100/125/150/175/200%), per-app profile editor, hotkey
-  field, on/off switches for *Enabled* and *Behaviour* with monitor picker.
-  Cards and switches follow the system light/dark colour scheme; the profiles
-  pane explains itself when empty; R/G/B sliders carry accessible channel
-  colours and presets are a single segmented control. Switches toggle with
-  Space or Enter, keep a visible focus ring and still show their position
-  when disabled; they have no animation.
+- **Window**: a sidebar with three pages. *Global Color* has the vibrance
+  slider and the red/green/blue balance, *App profiles* lists the apps with
+  their own values (click one to edit it), and *Settings* has the hotkey,
+  startup options and monitor picker. Drag a slider, click a percentage mark
+  or type the number; the small circular **↺** button appears once a value
+  differs from 100% and restores just that one. Everything follows the system
+  light/dark colour scheme and works from the keyboard.
+- **Tray menu**: on/off, quick vibrance presets (0–200% in steps of 25) and
+  autostart.
 - **CLI**: `wayvibrance --help` shows everything
   (`wayvibrance 1.5`, `toggle`, `rgb …`, `primary …`, `app list|set|del|name|reset|focused`).
 
@@ -101,7 +101,7 @@ Installed a **package** instead? Use your package manager:
   live in the docs.
 - Everything runs in userspace: no daemons, no telemetry; the only network
   request is the on-demand update check you trigger yourself
-  (Menu → Check for Updates); writes only to `~/.config/{kwinrc,wayvibrancerc}` —
+  (☰ menu → Check for Updates); writes only to `~/.config/{kwinrc,wayvibrancerc}` —
   [privacy & footprint](docs/FEATURES.md#privacy--footprint).
 - Anti-cheat safety: the grade happens in the desktop compositor, *after*
   the game presents its frames — no game-process interaction at all, the
@@ -123,8 +123,8 @@ with a versioned fuzz test in CI, bounded shader retries/cache with
 exponential backoff, atomic profile persistence scoped to the effect's own
 kwinrc group, rate-limited D-Bus setters, config-file watching for external
 edits, and a tamper/symlink-proof uninstaller. The tray now has a
-theme-derived card layout, channel-coloured sliders, segmented presets,
-per-slider reset buttons and palette-aware switches. The CLI is shipped and
+sidebar with separate pages, theme-derived cards, a vibrance slider that
+shows the colour range, per-slider reset buttons and palette-aware switches. The CLI is shipped and
 installed as `wayvibrance`; existing configs, per-app profiles and hotkeys
 carry over untouched. Multi-distro build support (Arch/Fedora/Debian/Ubuntu,
 never updating your system), per-release **prebuilt packages** built and
@@ -137,7 +137,7 @@ The versioned tests (run via `ctest --test-dir build` and in CI) include:
 `glob_match_test` (fuzz of the glob matcher against the frozen v0.6.1
 reference and its step-budget ceilings), `config_roundtrip_test` (per-app
 profile (de)serialization round trip), `dbus_security_test` (fail-closed
-D-Bus owner verification), plus widget, theme, preset, switch and version
+D-Bus owner verification), plus widget, theme, slider, switch and version
 tests.
 
 ```

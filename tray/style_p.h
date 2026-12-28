@@ -80,8 +80,7 @@ inline QColor baseChannelColor(int index)
  * The channel colours keep their hue but are blended toward the scheme's
  * foreground until they reach 4.5:1 on the card surface: the stock red/green/
  * blue read fine on Breeze Dark but fail WCAG AA for small text on a light
- * card, and these colours are used for the R/G/B labels as well as the slider
- * handles.
+ * card, and these colours have to tell the R/G/B slider handles apart.
  */
 struct ThemeColors
 {
@@ -95,10 +94,12 @@ struct ThemeColors
     QColor midlight;
     QColor card;
     QColor border;
+    QColor sidebar;
+    QColor hover;
+    QColor selection;
     QColor muted;
     QColor groove;
     QColor channel[3];
-    QColor channelTint[3];
 };
 
 inline ThemeColors themeColors(const QPalette &palette)
@@ -118,12 +119,18 @@ inline ThemeColors themeColors(const QPalette &palette)
     const bool dark = colors.window.lightness() < 128;
     colors.card = cardColor(palette);
     colors.border = blend(colors.window, colors.text, dark ? 0.16 : 0.14);
+    // The sidebar steps away from the window on the opposite side of the
+    // cards, and the selected row keeps the normal text colour on a tint of
+    // the highlight (both checked for contrast by the theme test).
+    colors.sidebar = blend(colors.window, colors.text, dark ? 0.04 : 0.07);
+    colors.hover = blend(colors.sidebar, colors.text, 0.07);
+    colors.selection = blend(colors.sidebar, colors.highlight, dark ? 0.32 : 0.25);
     // Secondary text needs a little more foreground in a light scheme to
     // stay above 4.5:1 on the card surface (checked by the theme test).
     colors.muted = blend(colors.window, colors.text, dark ? 0.55 : 0.65);
-    // The slider groove is a functional track, not decoration: at low
-    // values the filled sub-page is empty, so the groove alone has to show
-    // where the slider is. A flat 12-14% blend sat at 1.3-1.5:1 against the
+    // The channel slider groove is a functional track, not decoration: at
+    // 100% it has no fill, so the groove alone has to show where the slider
+    // is. A flat 12-14% blend sat at 1.3-1.5:1 against the
     // card in real Breeze schemes, so adapt it like the switch outline
     // until it reaches WCAG 1.4.11 3:1 on the card.
     colors.groove = blend(colors.card, colors.text, dark ? 0.14 : 0.12);
@@ -139,9 +146,6 @@ inline ThemeColors themeColors(const QPalette &palette)
             adapted = blend(base, colors.text, step * 0.05);
         }
         colors.channel[i] = adapted;
-        // Track fill: recognisably the channel, but soft enough not to read
-        // as "100% = maximum colour" (100% is the neutral gain).
-        colors.channelTint[i] = blend(adapted, colors.card, 0.55);
     }
 
     return colors;
@@ -161,34 +165,6 @@ inline QString buildAppStyle(const QPalette &palette)
     QString style = QStringLiteral(
         "QMainWindow, QDialog { background-color: %WINDOW%; }"
 
-        // Cards: a subtle surface + floating section title instead of the
-        // hard QGroupBox frame. The title lives in the top margin, so the
-        // border never cuts through the text.
-        "QGroupBox {"
-        " background-color: %CARD%;"
-        " border: 1px solid %BORDER%;"
-        " border-radius: 8px;"
-        " margin-top: 1.5em;"
-        " padding: 10px;"
-        "}"
-        "QGroupBox::title {"
-        " subcontrol-origin: margin;"
-        " subcontrol-position: top left;"
-        " left: 10px;"
-        " padding: 0 4px;"
-        " color: %MUTED%;"
-        " font-weight: 600;"
-        "}"
-
-        "QListWidget {"
-        " background-color: %BASE%;"
-        " border: 1px solid %BORDER%;"
-        " border-radius: 6px;"
-        " padding: 4px;"
-        "}"
-        "QListWidget::item { padding: 6px 8px; border-radius: 4px; }"
-        "QListWidget::item:selected { background-color: %HIGHLIGHT%; color: %HIGHLIGHTED_TEXT%; }"
-
         "QLineEdit, QComboBox {"
         " background-color: %BASE%;"
         " border: 1px solid %BORDER%;"
@@ -204,97 +180,48 @@ inline QString buildAppStyle(const QPalette &palette)
         "QCheckBox { spacing: 8px; }"
         "QLabel[wvHint=\"true\"] { color: %MUTED%; }"
 
-        // Channel labels: fixed semantic colours, palette-adapted above.
-        "QLabel[wvChannel=\"R\"] { color: %CH_R%; font-weight: bold; }"
-        "QLabel[wvChannel=\"G\"] { color: %CH_G%; font-weight: bold; }"
-        "QLabel[wvChannel=\"B\"] { color: %CH_B%; font-weight: bold; }"
-
-        // Sliders. Styling sub-controls makes QStyleSheetStyle own the whole
-        // slider, so every state we care about is spelled out here.
-        "QSlider { min-height: 22px; }"
-        "QSlider::groove:horizontal {"
-        " height: 6px;"
-        " border-radius: 3px;"
-        " background-color: %GROOVE%;"
+        // Main window: sidebar, pages and cards. Cards are plain frames with
+        // their title inside; the sidebar takes the scheme's button surface.
+        "QWidget#wvSidebar { background-color: %SIDEBAR%; }"
+        "QListWidget#wvNav { background: transparent; border: none; padding: 0px; }"
+        "QListWidget#wvNav::item { padding: 8px 10px; border: 1px solid transparent; border-radius: 6px; margin: 1px 0px; }"
+        "QListWidget#wvNav::item:hover { background-color: %HOVER%; }"
+        "QListWidget#wvNav::item:selected {"
+        " background-color: %SELECTION%;"
+        " border-color: %HIGHLIGHT%;"
+        " color: %TEXT%;"
         "}"
-        "QSlider::sub-page:horizontal { border-radius: 3px; background-color: %HIGHLIGHT%; }"
-        "QSlider::add-page:horizontal { border-radius: 3px; background-color: %GROOVE%; }"
-        "QSlider::handle:horizontal {"
-        " width: 16px;"
-        " height: 16px;"
-        " margin: -5px 0px;"
+        "QFrame[wvCard=\"true\"] {"
+        " background-color: %CARD%;"
+        " border: 1px solid %BORDER%;"
         " border-radius: 8px;"
-        " border: 2px solid %CARD%;"
-        " background-color: %HIGHLIGHT%;"
         "}"
-        "QSlider[wvChannel=\"R\"]::sub-page:horizontal { background-color: %TINT_R%; }"
-        "QSlider[wvChannel=\"R\"]::handle:horizontal { background-color: %CH_R%; }"
-        "QSlider[wvChannel=\"G\"]::sub-page:horizontal { background-color: %TINT_G%; }"
-        "QSlider[wvChannel=\"G\"]::handle:horizontal { background-color: %CH_G%; }"
-        "QSlider[wvChannel=\"B\"]::sub-page:horizontal { background-color: %TINT_B%; }"
-        "QSlider[wvChannel=\"B\"]::handle:horizontal { background-color: %CH_B%; }"
-        // The channel rules above outrank the generic pseudo-state rules on
-        // specificity, so the disabled look is repeated per channel.
-        "QSlider[wvChannel=\"R\"]::handle:horizontal:disabled { background-color: %MUTED%; }"
-        "QSlider[wvChannel=\"R\"]::sub-page:horizontal:disabled { background-color: %MUTED%; }"
-        "QSlider[wvChannel=\"G\"]::handle:horizontal:disabled { background-color: %MUTED%; }"
-        "QSlider[wvChannel=\"G\"]::sub-page:horizontal:disabled { background-color: %MUTED%; }"
-        "QSlider[wvChannel=\"B\"]::handle:horizontal:disabled { background-color: %MUTED%; }"
-        "QSlider[wvChannel=\"B\"]::sub-page:horizontal:disabled { background-color: %MUTED%; }"
-        // The generic handle is filled with Highlight, so a Highlight
-        // hover/focus border would be invisible on it (the same reason the
-        // checked preset focus uses ButtonText). The scheme foreground
-        // contrasts with the fill in both light and dark schemes, and with
-        // the channel fills of the R/G/B handles this rule also reaches.
-        "QSlider::handle:horizontal:hover { border-color: %BUTTON_TEXT%; }"
-        "QSlider::handle:horizontal:focus { border-color: %BUTTON_TEXT%; }"
-        "QSlider::handle:horizontal:disabled { background-color: %MUTED%; }"
-        "QSlider::sub-page:horizontal:disabled { background-color: %MUTED%; }"
+        "QFrame[wvLine=\"true\"] { background-color: %BORDER%; border: none; }"
+        "QLabel[wvState=\"on\"] { color: %GOOD%; }"
+        "QLabel[wvState=\"off\"] { color: %MUTED%; }"
+        "QLabel[wvState=\"missing\"] { color: %BAD%; }"
+        "QListWidget#wvProfiles { background-color: %CARD%; border: 1px solid %BORDER%; border-radius: 8px; padding: 1px; }"
+        "QListWidget#wvProfiles::item, QListWidget#wvProfiles::item:selected {"
+        " padding: 0px; background: transparent;"
+        "}"
 
-        // Preset segmented control (tray/segmented_p.h). Buttons are
-        // property-marked so the Apply/OK/Cancel buttons stay native.
-        "QPushButton[wvPreset=\"true\"] {"
+        // Editable percentage next to a slider.
+        "QSpinBox {"
         " background-color: %BASE%;"
         " border: 1px solid %BORDER%;"
-        " border-left: none;"
-        " border-radius: 0px;"
-        // Compact enough that nine equal segments fit the profile dialog.
-        " padding: 3px 5px;"
-        " min-height: 22px;"
+        " border-radius: 6px;"
+        " padding: 0px 4px;"
+        " selection-background-color: %HIGHLIGHT%;"
+        " selection-color: %HIGHLIGHTED_TEXT%;"
         "}"
-        "QPushButton[wvPreset=\"true\"][wvSegFirst=\"true\"] {"
-        " border-left: 1px solid %BORDER%;"
-        " border-top-left-radius: 6px;"
-        " border-bottom-left-radius: 6px;"
-        "}"
-        "QPushButton[wvPreset=\"true\"][wvSegLast=\"true\"] {"
-        " border-top-right-radius: 6px;"
-        " border-bottom-right-radius: 6px;"
-        "}"
-        "QPushButton[wvPreset=\"true\"]:hover { background-color: %MIDLIGHT%; }"
-        "QPushButton[wvPreset=\"true\"]:checked {"
-        " background-color: %HIGHLIGHT%;"
-        " color: %HIGHLIGHTED_TEXT%;"
-        " border-color: %HIGHLIGHT%;"
-        "}"
-        "QPushButton[wvPreset=\"true\"]:checked:hover {"
-        " background-color: %HIGHLIGHT%;"
-        " color: %HIGHLIGHTED_TEXT%;"
-        "}"
-        "QPushButton[wvPreset=\"true\"]:pressed {"
-        " background-color: %HIGHLIGHT%;"
-        " color: %HIGHLIGHTED_TEXT%;"
-        "}"
-        // A checked segment already has a highlight border, so a highlight
-        // focus ring would be invisible on it. The button text colour is the
-        // scheme foreground and contrasts with both the base and the
-        // highlight background.
-        "QPushButton[wvPreset=\"true\"]:focus { border-color: %BUTTON_TEXT%; }"
+        "QSpinBox:focus { border: 1px solid %HIGHLIGHT%; }"
+        "QSpinBox:disabled { color: %MUTED%; }"
 
         // Compact clear action for the shortcut field.
         // The transparent border keeps the focus ring from changing the
         // button's size hint when the user tabs into it.
         "QToolButton[wvClear=\"true\"] { border: 1px solid transparent; border-radius: 4px; padding: 3px; }"
+        "QToolButton[wvClear=\"true\"]::menu-indicator { image: none; width: 0px; }"
         "QToolButton[wvClear=\"true\"]:hover { background-color: %MIDLIGHT%; }"
         "QToolButton[wvClear=\"true\"]:pressed { background-color: %MID%; }"
         "QToolButton[wvClear=\"true\"]:focus { border: 1px solid %HIGHLIGHT%; }"
@@ -316,19 +243,18 @@ inline QString buildAppStyle(const QPalette &palette)
     style.replace(QStringLiteral("%CARD%"), c.card.name());
     style.replace(QStringLiteral("%BORDER%"), c.border.name());
     style.replace(QStringLiteral("%MUTED%"), c.muted.name());
+    style.replace(QStringLiteral("%SIDEBAR%"), c.sidebar.name());
+    style.replace(QStringLiteral("%HOVER%"), c.hover.name());
+    style.replace(QStringLiteral("%SELECTION%"), c.selection.name());
+    style.replace(QStringLiteral("%TEXT%"), c.text.name());
+    style.replace(QStringLiteral("%GOOD%"), c.channel[1].name());
+    style.replace(QStringLiteral("%BAD%"), c.channel[0].name());
     style.replace(QStringLiteral("%BASE%"), c.base.name());
     style.replace(QStringLiteral("%HIGHLIGHTED_TEXT%"), c.highlightedText.name());
     style.replace(QStringLiteral("%HIGHLIGHT%"), c.highlight.name());
     style.replace(QStringLiteral("%MIDLIGHT%"), c.midlight.name());
     style.replace(QStringLiteral("%MID%"), c.mid.name());
     style.replace(QStringLiteral("%BUTTON_TEXT%"), c.buttonText.name());
-    style.replace(QStringLiteral("%GROOVE%"), c.groove.name());
-    style.replace(QStringLiteral("%CH_R%"), c.channel[0].name());
-    style.replace(QStringLiteral("%CH_G%"), c.channel[1].name());
-    style.replace(QStringLiteral("%CH_B%"), c.channel[2].name());
-    style.replace(QStringLiteral("%TINT_R%"), c.channelTint[0].name());
-    style.replace(QStringLiteral("%TINT_G%"), c.channelTint[1].name());
-    style.replace(QStringLiteral("%TINT_B%"), c.channelTint[2].name());
     return style;
 }
 

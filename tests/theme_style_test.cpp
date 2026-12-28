@@ -10,16 +10,15 @@
          up in the sheet (no hard-coded Breeze Dark colours);
       2. secondary text and normal text keep >= 4.5:1 contrast on the card
          surface in both schemes (WCAG AA for small text), and the slider
-         groove keeps >= 3:1 (WCAG 1.4.11) so the track stays visible at
-         low values, with the handle hover/focus border in the scheme
-         foreground instead of the handle's own fill colour;
+         groove keeps >= 3:1 (WCAG 1.4.11) so an untouched channel, which
+         has no fill, still shows its track; sidebar rows stay readable;
       3. it contains no external resource loading — no url(), image(),
          @import or file:// (a stylesheet must never read user-writable
          paths), and it is brace-balanced;
       4. blend() clamps out-of-range amounts instead of extrapolating;
       5. the R/G/B channel colours keep their semantic hue, are pairwise
          distinct and reach >= 4.5:1 on the card in both schemes, and the
-         sheet exposes the channel/preset/clear selectors without leaving
+         sheet exposes the card/sidebar/clear selectors without leaving
          any %TOKEN% unreplaced.
 
     Runs headless (QtCore/Gui only). Exit code != 0 on failure.
@@ -94,13 +93,11 @@ static void checkSheet(const char *label, const QPalette &palette)
     const QString sheet = wvstyle::buildAppStyle(palette);
 
     check(!sheet.isEmpty(), label);
-    check(sheet.contains(QStringLiteral("QGroupBox")), "cards styled");
+    check(sheet.contains(QStringLiteral("wvCard")), "cards styled");
     check(sheet.contains(QStringLiteral("border-radius: 8px")), "card radius");
     check(sheet.contains(QStringLiteral("wvReset")), "reset button hook");
-    check(sheet.contains(QStringLiteral("wvChannel")), "channel selector");
-    check(sheet.contains(QStringLiteral("wvPreset")), "preset selector");
-    check(sheet.contains(QStringLiteral("wvSegFirst")), "first segment hook");
-    check(sheet.contains(QStringLiteral("wvSegLast")), "last segment hook");
+    check(sheet.contains(QStringLiteral("wvNav")), "sidebar selector");
+    check(sheet.contains(QStringLiteral("wvState")), "effect state selector");
     check(sheet.contains(QStringLiteral("wvClear")), "clear action hook");
     check(sheet.contains(colors.window.name()), "window colour from palette");
     check(sheet.contains(colors.card.name()), "card colour from palette");
@@ -114,25 +111,16 @@ static void checkSheet(const char *label, const QPalette &palette)
     // values where the filled sub-page is empty (WCAG 1.4.11, 3:1).
     check(contrastRatio(colors.groove, colors.card) >= 3.0, "groove contrast >= 3 on card");
     check(colors.groove != colors.card, "groove differs from the card");
-    check(sheet.contains(colors.groove.name()), "groove colour from palette adaptation");
 
-    // The generic handle is filled with Highlight: a Highlight hover/focus
-    // border would be invisible on it, so both use the scheme foreground.
-    check(sheet.contains(QStringLiteral("QSlider::handle:horizontal:focus { border-color: ")
-                         + colors.buttonText.name()),
-          "slider handle focus uses the foreground, not the fill");
-    check(sheet.contains(QStringLiteral("QSlider::handle:horizontal:hover { border-color: ")
-                         + colors.buttonText.name()),
-          "slider handle hover uses the foreground, not the fill");
+    // Sidebar: plain and selected rows, and its small status text.
+    check(contrastRatio(colors.text, colors.sidebar) >= 4.5, "text contrast >= 4.5 on sidebar");
+    check(contrastRatio(colors.text, colors.selection) >= 4.5, "text contrast >= 4.5 on selection");
+    check(colors.selection != colors.sidebar, "selected row differs from the sidebar");
 
     // 5. channel colours stay semantic, distinct and legible on the card.
     for (int i = 0; i < 3; ++i) {
         const QColor &channel = colors.channel[i];
         check(contrastRatio(channel, colors.card) >= 4.5, "channel contrast >= 4.5 on card");
-        check(sheet.contains(channel.name()), "channel colour from palette adaptation");
-        check(sheet.contains(colors.channelTint[i].name()), "channel tint in the sheet");
-        check(colors.channelTint[i] != colors.card, "tint differs from the card");
-        check(colors.channelTint[i] != channel, "tint differs from the handle");
     }
     // Red keeps red dominant, green green, blue blue (blending toward the
     // foreground preserves the order for these base colours).
@@ -161,9 +149,8 @@ static void checkSheet(const char *label, const QPalette &palette)
     static const char *const tokens[] = {
         "%WINDOW%", "%CARD%", "%BORDER%", "%MUTED%", "%BASE%",
         "%HIGHLIGHT%", "%HIGHLIGHTED_TEXT%", "%MID%",
-        "%MIDLIGHT%", "%BUTTON_TEXT%", "%GROOVE%",
-        "%CH_R%", "%CH_G%", "%CH_B%",
-        "%TINT_R%", "%TINT_G%", "%TINT_B%",
+        "%MIDLIGHT%", "%BUTTON_TEXT%", "%SIDEBAR%",
+        "%HOVER%", "%SELECTION%", "%TEXT%", "%GOOD%", "%BAD%",
     };
     for (const char *token : tokens) {
         check(!sheet.contains(QLatin1String(token)), "no unreplaced QSS token");
