@@ -1,5 +1,7 @@
 [English](README.md) | [Português](README.pt.md) | **简体中文**
 
+<img src="tray/icons/wayvibrance.svg" width="96" alt="">
+
 # Way Vibrance
 
 **适用于 Linux Wayland（KDE Plasma）的数字鲜艳度 / 饱和度增强 + RGB 分通道增益 + 按应用配置** —— 相当于 Windows 上的 [vibrance-gui](https://github.com/x64christ/Vibrance-GU) / [VibranceGUI](https://vibrancegui.com)，面向没有显卡驱动调色工具的平台（即 NVIDIA 控制面板中的“数字振动控制”）。可在**任何使用 OpenGL 混成的 KDE Plasma 6 Wayland 会话**中运行：调色在 KWin 内部完成（只有混成器才拥有显示输出），以标准桌面特效的形式实现，视觉效果等同于驱动级的鲜艳度调节。

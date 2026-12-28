@@ -54,6 +54,7 @@
 #include <QNetworkRequest>
 #include <QProcess>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QAbstractButton>
 #include <QSlider>
 #include <QSpinBox>
@@ -1063,10 +1064,20 @@ static QIcon fadedIcon(const QIcon &icon)
     return faded;
 }
 
+/**
+ * The app's logo: the installed icon, which a theme may override, or the
+ * embedded copy when running from the build tree.
+ */
+static QIcon appIcon()
+{
+    return QIcon::fromTheme(QStringLiteral("wayvibrance"),
+                            QIcon(QStringLiteral(":/icons/wayvibrance.svg")));
+}
+
 /** System tray icon: greyed out unless the effect is active. */
 static QIcon trayIcon(bool active)
 {
-    const QIcon icon = QIcon::fromTheme(QStringLiteral("preferences-desktop-color"));
+    const QIcon icon = appIcon();
     return active || icon.isNull() ? icon : fadedIcon(icon);
 }
 
@@ -2556,7 +2567,14 @@ public:
             titleFont.setPixelSize(qRound(titleFont.pixelSize() * 1.3));
         }
         title->setFont(titleFont);
-        layout->addWidget(title);
+        auto *logo = new QLabel(dialog);
+        logo->setObjectName(QStringLiteral("wvLogo"));
+        logo->setPixmap(appIcon().pixmap(QSize(48, 48), devicePixelRatioF()));
+        auto *heading = new QHBoxLayout();
+        heading->setSpacing(12);
+        heading->addWidget(logo);
+        heading->addWidget(title, 1);
+        layout->addLayout(heading);
 
         auto *description = new QLabel(
             tr("System-wide vibrance and per-channel RGB control for KDE "
@@ -2569,6 +2587,10 @@ public:
         description->setWordWrap(true);
         description->setTextFormat(Qt::RichText);
         description->setOpenExternalLinks(true);
+        // Dialogs do not reserve the height of wrapped text by themselves,
+        // which cut off the last lines, link included.
+        constexpr int kTextWidth = 380;
+        description->setMinimumSize(kTextWidth, description->heightForWidth(kTextWidth));
         layout->addWidget(description);
 
         auto *license = new QLabel(tr("Licensed under the GPL-2.0-or-later."), dialog);
@@ -2702,12 +2724,32 @@ static QString legacyAutostartFilePath()
 
 static void setAutostartEnabled(bool enabled);
 
+/** Entries written before the app had its own icon keep the old one. */
+static void updateAutostartIcon(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    QByteArray entry = file.readAll();
+    file.close();
+    if (!entry.contains("\nIcon=preferences-desktop-color\n")) {
+        return;
+    }
+    entry.replace("\nIcon=preferences-desktop-color\n", "\nIcon=wayvibrance\n");
+    QSaveFile updated(path); // the rest of the entry may carry user edits
+    if (updated.open(QIODevice::WriteOnly) && updated.write(entry) == entry.size()) {
+        updated.commit();
+    }
+}
+
 static bool autostartEnabled()
 {
     // Migrate the entry from the old file name (and the old icon-less stub)
     // on the fly: any legacy file means "enabled", and we regenerate a
     // complete entry under the new name.
     if (QFile::exists(autostartFilePath())) {
+        updateAutostartIcon(autostartFilePath());
         return true;
     }
     if (QFile::exists(legacyAutostartFilePath())) {
@@ -2744,7 +2786,7 @@ static void setAutostartEnabled(bool enabled)
                    "Type=Application\n"
                    "Name=Way Vibrance\n"
                    "Exec=wayvibrance-tray\n"
-                   "Icon=preferences-desktop-color\n"
+                   "Icon=wayvibrance\n"
                    "X-GNOME-Autostart-enabled=true\n");
     }
 }
@@ -2802,6 +2844,7 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(QStringLiteral("wayvibrance"));
     QApplication::setApplicationDisplayName(QStringLiteral("Way Vibrance"));
     QApplication::setQuitOnLastWindowClosed(false);
+    QApplication::setWindowIcon(appIcon());
 
     // Before any widget exists: tr() is evaluated once, at construction.
     wvi18n::installTranslators(&app, language);
@@ -2835,8 +2878,7 @@ int main(int argc, char *argv[])
     auto *icon = new QSystemTrayIcon(trayIcon(window.effectActive()), &app);
     auto *menu = new QMenu(&window);
 
-    auto *openAction = menu->addAction(QIcon::fromTheme(QStringLiteral("preferences-desktop-color")),
-                                       QObject::tr("Open Way Vibrance…"));
+    auto *openAction = menu->addAction(appIcon(), QObject::tr("Open Way Vibrance…"));
     const auto showWindow = [&window] {
         window.show();
         window.raise();

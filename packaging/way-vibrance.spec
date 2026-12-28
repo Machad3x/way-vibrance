@@ -60,6 +60,7 @@ D-Bus, with all state persisted to kwinrc.
 %{_bindir}/wayvibrance-tray
 %{_libdir}/qt6/plugins/kwin/effects/plugins/wayvibrance.so
 %{_datadir}/applications/org.kde.wayvibrance-tray.desktop
+%{_datadir}/icons/hicolor/scalable/apps/wayvibrance.svg
 
 %changelog
 * auto - machadex <machad3x@gmail.com>

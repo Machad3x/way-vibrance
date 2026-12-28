@@ -19,6 +19,8 @@ All notable changes to Way Vibrance are documented here. Format based on
   English ones.
 
 ### Changed
+- The app has its own icon: the red, green and blue sliders, with knobs that draw
+  a V. It is used in the menu, the tray and the desktop effects list.
 - New window layout: a sidebar with *Global Color*, *App profiles* and
   *Settings* replaces the single crowded page and the menu bar. About and the
   update check moved to the ☰ button at the bottom of the sidebar.

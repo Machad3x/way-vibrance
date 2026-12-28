@@ -16,6 +16,8 @@
 #include "main.cpp"
 #undef main
 
+#include <QTemporaryDir>
+
 #include <cstdio>
 
 static int s_failures = 0;
@@ -212,6 +214,20 @@ int main(int argc, char **argv)
     check(content->geometry().right() + 1 == window.centralWidget()->width(),
           "a small window gives the content everything");
     window.hide();
+
+    // The logo is embedded, and old autostart entries switch to it without
+    // losing anything else.
+    check(!appIcon().pixmap(22, 22).isNull(), "the app icon renders");
+    QTemporaryDir dir;
+    const QString entryPath = dir.filePath(QStringLiteral("entry.desktop"));
+    QFile entry(entryPath);
+    check(entry.open(QIODevice::WriteOnly), "autostart entry written");
+    entry.write("[Desktop Entry]\nIcon=preferences-desktop-color\nHidden=true\n");
+    entry.close();
+    updateAutostartIcon(entryPath);
+    check(entry.open(QIODevice::ReadOnly)
+              && entry.readAll() == "[Desktop Entry]\nIcon=wayvibrance\nHidden=true\n",
+          "only the icon of an old autostart entry changes");
 
     // Tray icon: greyed out while the effect is off.
     QPixmap red(22, 22);

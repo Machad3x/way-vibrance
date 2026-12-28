@@ -39,6 +39,11 @@ qt_add_translations(wayvibrance-tray
     LUPDATE_OPTIONS -locations none -no-obsolete
 )
 
+# Embedded as well, for runs without an installed icon.
+qt_add_resources(wayvibrance-tray "icons" PREFIX / FILES icons/wayvibrance.svg)
+
 install(TARGETS wayvibrance-tray DESTINATION ${KDE_INSTALL_BINDIR})
 
 install(FILES org.kde.wayvibrance-tray.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+
+install(FILES icons/wayvibrance.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)

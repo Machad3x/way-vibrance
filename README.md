@@ -1,5 +1,7 @@
 **English** | [Português](README.pt.md) | [简体中文](README.zh.md)
 
+<img src="tray/icons/wayvibrance.svg" width="96" alt="">
+
 # Way Vibrance
 
 **Digital Vibrance / saturation boost + per-channel RGB gains + per-app
